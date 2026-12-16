@@ -38,7 +38,6 @@ pipeline/
   build_data.py            USAspending API → flows.json
   fetch_account_balances.py  USAspending bulk downloads (File A by reporting period)
   build_vintages.py        File A CSVs → vintages.json
-railway.json               monthly cron service on Railway
 ```
 
 Everything uses only the Python standard library (3.9+).
@@ -58,7 +57,13 @@ The page loads its data with relative paths, so it works under any domain or fol
 
 ## Monthly refresh on Railway
 
-`railway.json` defines a cron service that runs `pipeline/refresh.py` on the 15th of each month. If the checks pass, it commits `flows.json` and `vintages.json` to the repository that serves the page, which triggers that site's redeploy.
+A Railway service built from this repository runs `pipeline/refresh.py` on the 15th of each month. Railway no longer reads `railway.json` for new services, so these are set on the service itself (Settings → Deploy):
+
+- Start command: `python3 -I pipeline/refresh.py`
+- Cron schedule: `0 9 15 * *` (09:00 UTC on the 15th)
+- Restart policy: Never (a failed run waits for the next month rather than re-downloading everything)
+
+If the checks pass, it commits `flows.json` and `vintages.json` to the repository that serves the page, which triggers that site's redeploy.
 
 Set these variables on the Railway service:
 
