@@ -66,7 +66,7 @@ Set these variables on the Railway service:
 |---|---|
 | `PUBLISH_REPO` | `owner/name` of the repository that serves the page |
 | `PUBLISH_BRANCH` | branch Pages deploys from (default `main`) |
-| `PUBLISH_PATH` | folder for the JSON in that repo (default `spending/data`) |
+| `PUBLISH_PATH` | folder for the JSON in that repo (default `spending/data`; if Pages serves a subfolder such as `data/`, include it: `data/spending/data`) |
 | `GITHUB_TOKEN` | fine-grained token: **only** that repository, **Contents: read and write**, nothing else |
 
 If a check fails (missing years or accounts, balances that don't add up, totals that don't match between sources, or a year's total moving more than 25% since the last publish), the run stops without publishing and the reason is in the Railway logs. After checking a large change by hand, set `ALLOW_LARGE_CHANGES=1` for one run.
