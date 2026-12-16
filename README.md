@@ -1,0 +1,76 @@
+# Foreign aid flows
+
+An independent, static web page showing where U.S. foreign-assistance money goes and whether it is moving, built from public [USAspending.gov](https://www.usaspending.gov) data.
+
+It is not affiliated with any government agency.
+
+## What the page shows
+
+1. **The river:** money not yet obligated, by the year it was appropriated, at each date agencies reported (monthly from FY2022, quarterly from FY2017 Q2, where USAspending's account data begins). Bands grow when money is actually recorded and shrink as it is obligated; expired money is hatched.
+2. **Where the money was committed:** a Sankey of obligations, from source (or appropriation year) → agency → account → top recipients. Recipients and accounts link out to their USAspending profiles; recipients also show their UEI, which can be searched on SAM.gov.
+3. **Is the money moving?** Budgetary resources vs. obligated vs. unobligated, by account.
+4. **USAID obligation pace:** cumulative obligations by month, by fiscal year.
+
+## Scope
+
+- Budget subfunction **151** (international development and humanitarian assistance), discretionary and mandatory accounts as USAspending classifies them.
+- Plus the **Economic Support Fund** (federal account `072-1037`), which OMB classifies in 152 (security assistance) but USAID largely administers.
+- Followed to recipients: USAID accounts, ESF, Food for Peace Title II, Global Health Programs–State, International Organizations and Programs, Migration and Refugee Assistance, the Emergency Refugee and Migration Assistance fund, and International Humanitarian Assistance–State. Other accounts (DFC, multilateral development bank contributions, INCLE, MCC, Peace Corps and others) are named endpoints.
+
+## Method and caveats
+
+- Flows are **obligations** (legal commitments), net of deobligations. Negative net amounts can't be drawn and are listed under the chart.
+- Recipient amounts come from USAspending's account-to-award links (File C), so they count only the share of each award paid from that account.
+- "Not linked to a recipient" is account obligations minus obligations linked to awards: payroll, rent, interagency payments, and awards not linked to an account.
+- The river's band widths are **unobligated balances**. Money obligated but not yet paid is not included. Cancellations are inferred from expired accounts reaching the end of their fifth expired year.
+- Undisclosed or aggregated recipients are USAspending's own groupings (for security or privacy).
+- Recent data may be revised as agencies correct their reports; each refresh re-downloads the last two fiscal years.
+
+## Layout
+
+```
+site/                      the page: copy this folder to your host (e.g. as /spending/)
+  index.html               self-contained: no external scripts, fonts or trackers
+  data/flows.json          built by pipeline/build_data.py
+  data/vintages.json       built by pipeline/build_vintages.py
+pipeline/
+  refresh.py               runs everything, checks the result, optionally publishes
+  build_data.py            USAspending API → flows.json
+  fetch_account_balances.py  USAspending bulk downloads (File A by reporting period)
+  build_vintages.py        File A CSVs → vintages.json
+railway.json               monthly cron service on Railway
+```
+
+Everything uses only the Python standard library (3.9+).
+
+## Run it locally
+
+```bash
+python3 -I pipeline/refresh.py
+python3 -I -m http.server 8731 --bind 127.0.0.1 --directory site
+```
+
+The first run takes a while (about 1,000 API calls and ~100 small bulk downloads). Caches live in `WORK_DIR` (default `/tmp/foreign-aid-flows`), so later runs are faster.
+
+## Hosting
+
+The page loads its data with relative paths, so it works under any domain or folder. To serve it at `/spending/` on an existing Cloudflare Pages site, copy `site/` into that site's build output as `spending/`.
+
+## Monthly refresh on Railway
+
+`railway.json` defines a cron service that runs `pipeline/refresh.py` on the 15th of each month. If the checks pass, it commits `flows.json` and `vintages.json` to the repository that serves the page, which triggers that site's redeploy.
+
+Set these variables on the Railway service:
+
+| Variable | Value |
+|---|---|
+| `PUBLISH_REPO` | `owner/name` of the repository that serves the page |
+| `PUBLISH_BRANCH` | branch Pages deploys from (default `main`) |
+| `PUBLISH_PATH` | folder for the JSON in that repo (default `spending/data`) |
+| `GITHUB_TOKEN` | fine-grained token: **only** that repository, **Contents: read and write**, nothing else |
+
+If a check fails (missing years or accounts, balances that don't add up, totals that don't match between sources, or a year's total moving more than 25% since the last publish), the run stops without publishing and the reason is in the Railway logs. After checking a large change by hand, set `ALLOW_LARGE_CHANGES=1` for one run.
+
+## License
+
+Code: MIT (see `LICENSE`). Data: U.S. government works from USAspending.gov, in the public domain.

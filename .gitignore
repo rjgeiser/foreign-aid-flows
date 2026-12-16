@@ -1,0 +1,12 @@
+# local caches and downloads (pipeline uses WORK_DIR, default /tmp)
+work/
+*.zip
+*.zip.part
+__pycache__/
+*.pyc
+
+# secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+.DS_Store
