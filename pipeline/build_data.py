@@ -8,6 +8,9 @@ named exception. Fiscal years 2022 through --last-fy, full year (period 12).
 Only the Python standard library is used. Raw API responses are cached in
 CACHE_DIR so re-runs don't hit the API again; delete it to refresh.
 
+Writes flows.json plus one recipients-FY.json per year (every recipient of each
+followed account, and links into USAspending's award search) next to it.
+
 Usage:
     python3 -I build_data.py --cache /path/to/cache --out ../site/data/flows.json --last-fy 2026
 """
@@ -41,11 +44,31 @@ DRILL_ACCOUNTS = {
 }
 ESF_ACCOUNT = "072-1037"
 
-# Recipient names USAspending uses for aggregated or withheld recipients.
-UNDISCLOSED_MARKERS = ("UNDISCLOSED", "MISCELLANEOUS", "REDACTED", "MULTIPLE RECIPIENTS",
-                       "MULTIPLE FOREIGN RECIPIENTS", "PRIVATE INDIVIDUAL", "BLANK RECIPIENT")
+# Placeholder names used in place of a recipient that isn't named in the public data
+# (aggregated or withheld). Matched exactly, so real organizations whose names merely
+# contain a word like "Miscellaneous" are not caught.
+UNDISCLOSED_NAMES = {"MISCELLANEOUS FOREIGN AWARDEES", "DOMESTIC AWARDEES (UNDISCLOSED)",
+                     "FOREIGN AWARDEES (UNDISCLOSED)", "BLANK RECIPIENT", "REDACTED DUE TO PII",
+                     "MULTIPLE RECIPIENTS", "MULTIPLE FOREIGN RECIPIENTS", "PRIVATE INDIVIDUAL"}
+PROFILE_MIN = 1e6  # look up USAspending profile links for recipients with at least this much
 
 UA = "spending-flow-prototype/0.1 (research)"
+
+# USAspending Advanced Search stores a filter set and returns a hash; the page links to
+# https://www.usaspending.gov/search?hash=<hash>. The search page needs every key present.
+SEARCH_URL = "https://www.usaspending.gov/search?hash="
+SEARCH_TEMPLATE = {
+    "defCode": [], "keyword": {}, "defCodes": {"counts": [], "exclude": [], "require": []},
+    "pscCodes": {"counts": [], "exclude": [], "require": []}, "setAside": [],
+    "tasCodes": {"counts": [], "exclude": [], "require": []}, "awardType": [],
+    "naicsCodes": {"counts": [], "exclude": [], "require": []}, "pricingType": [], "time_period": [],
+    "awardAmounts": {}, "selectedCFDA": {}, "timePeriodFY": [], "recipientType": [], "extentCompeted": [],
+    "timePeriodType": "fy", "awardDescription": "", "selectedAwardIDs": {}, "treasuryAccounts": {},
+    "selectedLocations": {}, "selectedRecipients": [], "locationDomesticForeign": "all",
+    "selectedFundingAgencies": {}, "recipientDomesticForeign": "all", "selectedAwardingAgencies": {},
+    "filterNewAwardsOnlyActive": False, "selectedRecipientLocations": {}, "filterNewAwardsOnlySelected": False,
+    "filterNaoActiveFromFyOrDateRange": False,
+}
 
 
 class Api:
@@ -95,8 +118,8 @@ def explorer(api, fy, type_, **filters):
 
 
 def is_undisclosed(name):
-    n = (name or "").upper()
-    return any(m in n for m in UNDISCLOSED_MARKERS)
+    n = (name or "").strip().upper()
+    return n in UNDISCLOSED_NAMES or "UNDISCLOSED" in n or n.startswith("REDACTED")
 
 
 def short_name(acct_name):
@@ -134,6 +157,10 @@ def build_year(api, fy, log):
                                                   "balance_brought_forward", "other_budgetary_resources",
                                                   "obligated", "unobligated", "outlay")}
 
+        # obligations by major object class (personnel, contracts, grants...), whole account
+        oc = explorer(api, fy, "object_class", federal_account=a["id"]).get("results", [])
+        a["object_classes"] = {r["name"]: r["amount"] for r in oc if r.get("amount")}
+
         a["drill"] = a["number"].startswith(DRILL_PREFIXES) or a["number"] in DRILL_ACCOUNTS
         a["label"] = short_name(a["name"])
         if a["drill"]:
@@ -160,6 +187,8 @@ def build_year(api, fy, log):
             a["linked_net"] = linked_net
             a["negative_recipient_sum"] = neg_sum
             a["not_linked"] = (a["obligated"] or 0) - linked_net
+            a["_all"] = [[r["name"], r.get("amount") or 0, None if is_undisclosed(r["name"]) else r.get("id")]
+                         for r in sorted(recs, key=lambda r: -(r.get("amount") or 0))]
         return a
 
     with ThreadPoolExecutor(max_workers=4) as ex:
@@ -195,10 +224,36 @@ def build_year(api, fy, log):
     return {"fiscal_year": fy, "data_through": end_date, "accounts": list(accts.values())}
 
 
+def recipient_type(name, business_types):
+    """One label per recipient. Order matters: the first rule that fits wins."""
+    if is_undisclosed(name):
+        return "not_named"
+    if business_types is None:
+        return "unclassified"
+    bt = set(business_types)
+    if "international_organization" in bt:
+        return "international"
+    if bt & {"higher_education", "educational_institution", "public_institution_of_higher_education",
+             "private_institution_of_higher_education", "minority_serving_institution_of_higher_education"}:
+        return "university"
+    if "government" in bt or bt & {"national_government", "regional_and_state_government", "local_government",
+                                   "foreign_government", "us_territory_or_possession", "indian_native_american_tribal_government"}:
+        return "government"
+    if bt & {"nonprofit", "corporate_entity_tax_exempt", "foundation"}:
+        return "nonprofit"
+    if bt & {"corporate_entity_not_tax_exempt", "limited_liability_corporation", "for_profit_organization",
+             "subchapter_s_corporation", "partnership_or_limited_liability_partnership", "sole_proprietorship"}:
+        return "company"
+    return "unclassified"
+
+
 def build_recipient_info(api, years, log):
-    """UEI and profile link for every named recipient shown (not aggregated ones)."""
+    """UEI and profile link for every named recipient drawn in the chart, and for every
+    other named recipient with at least PROFILE_MIN from one account in one year."""
     ids = {r["id"] for y in years for a in y["accounts"] for r in a.get("recipients", [])
            if r.get("id") and not r["undisclosed"]}
+    ids |= {rid for y in years for a in y["accounts"] for _, amt, rid in a.get("_all", [])
+            if rid and abs(amt) >= PROFILE_MIN}
 
     def one(rid):
         # R = standalone recipient, P = parent organization, C = child (subsidiary)
@@ -207,7 +262,8 @@ def build_recipient_info(api, years, log):
                 d = api.call(f"/recipient/{rid}-{level}/")
             except RuntimeError:
                 continue
-            return rid, {"uei": d.get("uei"), "name": d.get("name"), "level": level}
+            return rid, {"uei": d.get("uei"), "name": d.get("name"), "level": level,
+                         "type": recipient_type(d.get("name"), d.get("business_types") or [])}
         return rid, None
 
     with ThreadPoolExecutor(max_workers=4) as ex:
@@ -216,16 +272,37 @@ def build_recipient_info(api, years, log):
     return info
 
 
-def build_pace(api, log):
-    d = api.call("/agency/072/budgetary_resources/")
-    out = {}
-    for y in d.get("agency_data_by_year", []):
-        if y["fiscal_year"] in YEARS:
-            out[str(y["fiscal_year"])] = [{"period": p["period"], "obligated": p["obligated"]}
-                                          for p in y.get("agency_obligation_by_period", [])]
-    log("USAID pace series: " + ", ".join(sorted(out)))
-    return out
 
+
+def search_hash(api, fy, number, agency_label, recipient=None):
+    f = json.loads(json.dumps(SEARCH_TEMPLATE))
+    f["timePeriodFY"] = [str(fy)]
+    code = number.split("-")[0]
+    f["tasCodes"] = {"counts": [{"count": 1, "label": agency_label, "value": code}],
+                     "exclude": [], "require": [[code, number]]}
+    if recipient:
+        f["selectedRecipients"] = [recipient]
+    return api.call("/references/filter/", {"filters": f, "version": "2020-06-01"})["hash"]
+
+
+def build_details(api, year, agency_names, log):
+    """Every recipient of each followed account, plus award-search links for the account
+    and for each aggregated or withheld recipient grouping in it. Pops the full lists
+    out of the year so flows.json stays small."""
+    fy, accounts = year["fiscal_year"], {}
+    for a in year["accounts"]:
+        if "_all" not in a:
+            continue
+        rows = a.pop("_all")
+        label = agency_names.get(a["number"].split("-")[0], a.get("agency") or "")
+        links = {"": search_hash(api, fy, a["number"], label)}
+        for name, amount, rid in rows:
+            if rid is None and name and abs(amount) >= 1:
+                links[name] = search_hash(api, fy, a["number"], label, name)
+        accounts[a["number"]] = {"recipients": rows, "search": links}
+    log(f"FY{fy}: details for {len(accounts)} accounts, "
+        f"{sum(len(v['search']) for v in accounts.values())} search links")
+    return {"fiscal_year": fy, "search_url": SEARCH_URL, "accounts": accounts}
 
 
 def cents(x):
@@ -251,19 +328,26 @@ def main():
     agency_names = {r["toptier_code"]: r["agency_name"]
                     for r in api.call("/references/toptier_agencies/").get("results", [])}
     years = [build_year(api, fy, log) for fy in YEARS]
+    recipient_info = build_recipient_info(api, years, log)
+    details = [build_details(api, y, agency_names, log) for y in years]
     out = {
         "generated": time.strftime("%Y-%m-%d"),
         "source": "USAspending.gov API (api.usaspending.gov/api/v2)",
         "scope": "Budget subfunction 151 plus Economic Support Fund (072-1037) as a named exception",
         "agency_codes": agency_names,
         "years": years,
-        "usaid_pace": build_pace(api, log),
-        "recipient_info": build_recipient_info(api, years, log),
+        "detail_files": {str(d["fiscal_year"]): f"recipients-{d['fiscal_year']}.json" for d in details},
+        "recipient_info": recipient_info,
     }
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:
         json.dump(cents(out), f, separators=(",", ":"))
     log(f"wrote {args.out}")
+    for d in details:
+        p = os.path.join(os.path.dirname(os.path.abspath(args.out)), out["detail_files"][str(d["fiscal_year"])])
+        with open(p, "w") as f:
+            json.dump(cents(d), f, separators=(",", ":"))
+    log(f"wrote {len(details)} recipient detail files")
 
 
 if __name__ == "__main__":

@@ -83,7 +83,8 @@ h2 { font-size: 17px; margin: 0 0 4px; }
 #sankey-wrap { position: relative; overflow-x: auto; }
 svg text { fill: var(--ink); font-size: 12px; }
 svg .muted { fill: var(--ink-2); }
-svg .rec-label { font-size: 11.5px; }
+svg .rec-label { font-size: 11px; }
+svg .col-head { font-size: 11.5px; font-weight: 600; fill: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
 svg .axis-fy { cursor: pointer; }
 svg .axis-fy:hover { text-decoration: underline; }
 .link { fill: none; stroke-opacity: var(--link-op); transition: stroke-opacity .12s; }
@@ -114,6 +115,29 @@ details summary { cursor: pointer; color: var(--ink-2); }
 footer { color: var(--ink-2); font-size: 12.5px; padding-bottom: 40px; }
 footer li { margin: 3px 0; }
 .err { color: #dc3c3d; }
+.chart-h { font-size: 14px; margin: 16px 0 2px; }
+.tbl { overflow-x: auto; max-width: 100%; }
+#conc-table table, #map-table table, .detail table { min-width: 620px; }
+#conc-table td:last-child, #map-table td:last-child { white-space: nowrap; }
+.two-col > div { min-width: 0; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 10px 28px; }
+@media (max-width: 520px) { .two-col { grid-template-columns: 1fr; } }
+svg#usmap, svg#conc-bars, svg#conc-curve, svg#conc-types { max-width: 100%; height: auto; display: block; }
+svg .tile { cursor: pointer; }
+svg .tile:hover rect, svg .tile.sel rect { stroke: var(--ink); stroke-width: 2; }
+svg .rowhit { cursor: pointer; }
+.detail { margin-top: 14px; border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px; }
+.detail[hidden] { display: none; }
+.detail-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.detail h3 { font-size: 15px; margin: 0 0 2px; }
+.detail .tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0; }
+.detail input[type=search] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--ring);
+  border-radius: 8px; padding: 5px 9px; min-width: 220px; max-width: 100%; }
+.detail .tbl { overflow-x: auto; max-height: 520px; overflow-y: auto; }
+.detail thead th { position: sticky; top: 0; background: var(--surface); }
+.tag { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--neutral); color: var(--ink-2); margin-left: 4px; white-space: nowrap; }
+.mini { display: flex; height: 10px; min-width: 120px; border-radius: 3px; overflow: hidden; background: var(--grid); }
+.mini i { display: block; height: 100%; border-right: 1px solid var(--surface); }
 svg#river, svg#pace { max-width: 100%; height: auto; display: block; }
 #flow-table, #move-table, #river-table { overflow-x: auto; max-width: 100%; }
 </style>
@@ -164,8 +188,52 @@ svg#river, svg#pace { max-width: 100%; height: auto; display: block; }
     <div class="legend" id="legend"></div>
     <div id="sankey-wrap"><svg id="sankey" role="img" aria-labelledby="flow-h flow-sub"></svg></div>
     <div class="neg-list" id="neg-list"></div>
-    <p class="note-box">Flows are <b>obligations</b> (legal commitments) during the fiscal year, net of deobligations. Hover a band or box for detail; <b>click an agency</b> to filter every chart to it. Recipient amounts come from File C (account-to-award links), so they show only the share of each award paid from that account. Accounts marked ◆ are named endpoints: the money is tracked to the institution, not beyond it.</p>
+    <div class="detail" id="detail" hidden aria-live="polite"></div>
+    <p class="note-box">Flows are <b>obligations</b> (legal commitments) during the fiscal year, net of deobligations. Hover a band or box for detail; <b>click an agency</b> to filter every chart to it. <b>Click “Other recipients”, “Not linked to a recipient” or a hatched box</b> to list what's inside it. Recipient amounts come from File C (account-to-award links), so they show only the share of each award paid from that account. Accounts marked ◆ are named endpoints: the money is tracked to the institution, not beyond it.</p>
     <details style="margin-top:8px"><summary>Show the flows as a table</summary><div id="flow-table" style="margin-top:8px"></div></details>
+  </section>
+
+  <section class="card" aria-labelledby="map-h" id="map-card">
+    <h2 id="map-h">USAID award money in the United States</h2>
+    <p class="sub" id="map-sub"></p>
+    <p class="fnote" id="map-fnote"></p>
+    <div class="stats" id="map-stats"></div>
+    <div class="controls">
+      <span><span class="ctl-label">Show states by</span><span class="seg" id="map-mode" role="group" aria-label="Show states by"></span></span>
+    </div>
+    <div class="legend" id="map-legend"></div>
+    <div style="position:relative"><svg id="usmap" role="img" aria-labelledby="map-h map-sub"></svg></div>
+    <p class="note-box" id="map-note"></p>
+    <div class="detail" id="map-detail" hidden></div>
+    <details style="margin-top:8px"><summary>Show the states as a table</summary><div id="map-table" class="tbl" style="margin-top:8px"></div></details>
+  </section>
+
+  <section class="card" aria-labelledby="conc-h" id="conc-card">
+    <h2 id="conc-h">How USAID's award money was spread across recipients</h2>
+    <p class="sub" id="conc-sub"></p>
+    <p class="fnote" id="conc-fnote"></p>
+    <div class="controls">
+      <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="conc-ex"> Leave out the single largest recipient each year</label>
+    </div>
+    <h3 class="chart-h">Dollars by size of recipient</h3>
+    <div class="legend" id="conc-legend"></div>
+    <div style="position:relative"><svg id="conc-bars" role="img" aria-label="Dollars by size of recipient, by fiscal year"></svg></div>
+    <div id="conc-table" class="tbl" style="margin-top:10px"></div>
+    <div class="two-col">
+      <div>
+        <h3 class="chart-h">Share of money going to the largest recipients</h3>
+        <p class="sub" style="font-size:12.5px">Recipients ranked from largest to smallest; each line shows how much of that year's money had been reached by the time you count the top 1, 10, 100… recipients.</p>
+        <div class="legend" id="curve-legend"></div>
+        <div style="position:relative"><svg id="conc-curve" role="img" aria-label="Cumulative share of money by recipient rank"></svg></div>
+      </div>
+      <div>
+        <h3 class="chart-h">Money by type of recipient</h3>
+        <p class="sub" style="font-size:12.5px">Types come from each recipient's USAspending profile. Recipients without a looked-up profile (under $1M from one account in a year) are “not classified”.</p>
+        <div class="legend" id="type-legend"></div>
+        <div style="position:relative"><svg id="conc-types" role="img" aria-label="Money by type of recipient, by fiscal year"></svg></div>
+      </div>
+    </div>
+    <p class="note-box" id="conc-note"></p>
   </section>
 
   <section class="card" aria-labelledby="move-h">
@@ -191,10 +259,12 @@ svg#river, svg#pace { max-width: 100%; height: auto; display: block; }
   <ul>
     <li><b>Scope:</b> all federal accounts USAspending classifies in subfunction 151, plus the Economic Support Fund (072-1037), which OMB classifies in 152 (security assistance) but which USAID largely administers.</li>
     <li><b>Agency</b> is the agency that manages the account, in every chart. Where part of an account is spent by another agency (allocation transfer, e.g. State spending part of ESF), the split appears in the account's tooltip in the flow chart.</li>
-    <li><b>Filters</b> apply to every chart. The appropriation-year filter uses each Treasury account's first year of availability. Recipients aren't yet split by appropriation year, so with that filter on, the flow chart stops at accounts.</li>
+    <li><b>Filters</b> apply to every chart. The appropriation-year filter uses each Treasury account's first year of availability. With that filter on, recipients come from USAID's award-level reports (File C), so only USAID accounts continue to recipients.</li>
+    <li><b>Award-level views</b> (the U.S. map, recipient concentration, withheld-recipient awards) use USAID's File C reports: every award's obligations by Treasury account, with the recipient's name, address and type and the place of performance. They cover USAID-reported accounts only. Their totals agree with the flow chart's recipient totals within about 1% for FY2022–FY2025 and 5% for FY2026, which is still being corrected.</li>
     <li><b>Followed to recipients:</b> USAID accounts, ESF, Food for Peace Title II, Global Health Programs–State, International Organizations and Programs, Migration and Refugee Assistance, the Emergency Refugee and Migration Assistance fund, and International Humanitarian Assistance–State (new in FY2026). Other accounts (DFC, multilateral development bank contributions, INCLE, MCC, Peace Corps and others) are named endpoints.</li>
     <li><b>“Not linked to a recipient”</b> is the account's obligations minus the obligations linked to awards: payroll, rent, interagency payments, and awards that agencies did not link to an account.</li>
-    <li><b>Undisclosed or aggregated recipients</b> (hatched) are USAspending's own groupings, such as recipients withheld for security or privacy.</li>
+    <li><b>Recipients not named</b> (hatched) are placeholder names in the public data, such as “Miscellaneous Foreign Awardees” or “Domestic Awardees (Undisclosed)”, used where a recipient's name is withheld or wasn't reported. Clicking one lists the accounts it comes from, with links to search its awards on USAspending.</li>
+    <li><b>Looking inside a box:</b> “Other recipients” lists every recipient not drawn separately; “Not linked to a recipient” shows each account's unlinked share and what kind of spending the account went to. USAspending's award search shows whole awards, so its amounts can be larger than the account share shown here.</li>
     <li><b>Appropriation-year view:</b> the flow chart's left column can split each account's obligations by the year its money was appropriated. New obligations are shown gross; deobligations of older money appear as “Offset by deobligations” so the chart still adds up to net obligations.</li>
     <li><b>Obligation pace</b> and the river come from account-balance reports (File A) at each reporting date; the flow chart uses USAspending's year-end account totals, and so does the movement table unless an appropriation year is selected (it then uses File A). Overall the two sources agree within about 2%, but a single agency or account can differ more: Food for Peace Title II in FY2023, for example, shows $1.3B less in File A. These differences are not yet reconciled.</li>
     <li><b>Negative amounts</b> (deobligations larger than new obligations) can't be drawn as flows. They are listed under the chart.</li>
@@ -344,18 +414,60 @@ const amountOf = (a) => state.money
   : (a.obligated || 0);
 const yearAccounts = (year) => year.accounts.filter((a) => agencyMatch(a.agency));
 
+// ---------- award-level data (USAID File C), loaded per year when needed ----------
+const AWARDS = {}, AWARD_LOADS = {};
+let AWARD_INDEX = {};
+function loadAwards(fy) {
+  const name = AWARD_INDEX[String(fy)];
+  if (!name) return Promise.resolve(null);
+  if (!AWARD_LOADS[fy]) AWARD_LOADS[fy] = fetch("data/" + name).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((d) => (AWARDS[fy] = d)).catch(() => null);
+  return AWARD_LOADS[fy];
+}
+const isUSAIDAcct = (a) => a.number.startsWith("072-");
+const RECROW_CACHE = new Map();
+// net obligations by recipient from one account, for the selected appropriation year (File C)
+function awardRecipients(aw, number) {
+  const key = aw.fiscal_year + "|" + number + "|" + state.money;
+  if (RECROW_CACHE.has(key)) return RECROW_CACHE.get(key);
+  const ai = aw.accounts.indexOf(number), sums = new Map();
+  if (ai >= 0) for (const [ri, a2, k, v] of aw.flows) if (a2 === ai && moneyKey(k) === state.money) sums.set(ri, (sums.get(ri) || 0) + v);
+  const rows = [...sums.entries()].map(([ri, v]) => { const r = aw.recipients[ri]; return [r[0], v, r[5], r[2] === "not_named"]; })
+    .sort((x, y) => y[1] - x[1]);
+  RECROW_CACHE.set(key, rows);
+  return rows;
+}
+// Award-level reports (File C) don't always put an award's obligations on the same appropriation year
+// as the account-balance reports do. Award-linked money can be below the account's total (payroll and
+// other costs aren't awards) but shouldn't be far above it, nor far below without reason.
+const fileCAgrees = (fc, api) => (Math.abs(fc) < 5e6 && Math.abs(api) < 5e6) || (fc <= api * 1.1 + 5e6 && fc >= api * 0.4 - 5e6);
+// recipients of an account in the current view: the API's list, or File C split by appropriation year
+function recView(a, fy) {
+  if (!a.drill || a.recipients_unavailable) return null;
+  if (!state.money) return { top: a.recipients || [], other: a.other_recipients ? a.other_recipients.amount : 0, nl: a.not_linked || 0, linked: a.linked_net || 0, all: null };
+  const aw = AWARDS[fy];
+  if (!aw || !isUSAIDAcct(a)) return null;
+  const rows = awardRecipients(aw, a.number), pos = rows.filter((r) => r[1] > 0);
+  const linked = rows.reduce((s, r) => s + r[1], 0);
+  if (!fileCAgrees(linked, amountOf(a))) return { mismatch: true, linked, api: amountOf(a) };
+  return { top: pos.slice(0, 8).map((r) => ({ name: r[0], amount: r[1], id: r[2], undisclosed: r[3] })),
+    other: pos.slice(8).reduce((s, r) => s + r[1], 0), nl: Math.max(0, amountOf(a) - linked), linked, all: rows };
+}
+
 function buildGraph(year) {
   const accts = yearAccounts(year);
-  const showRec = !state.money; // recipients aren't split by appropriation year
+  const views0 = new Map(accts.map((a) => [a.number, recView(a, year.fiscal_year)]));
+  const mismatched = accts.filter((a) => views0.get(a.number) && views0.get(a.number).mismatch && amountOf(a) > 0);
+  const views = new Map([...views0].map(([k, v]) => [k, v && v.mismatch ? null : v]));
   const drawn = accts.filter((a) => amountOf(a) > 0);
   const negative = accts.filter((a) => amountOf(a) <= 0 && Math.abs(amountOf(a)) >= 1e5);
   const dropBelow = state.agency || state.money ? 5e6 : 25e6;
 
   const recTotals = new Map();
-  if (showRec) for (const a of drawn) if (a.drill && a.recipients) for (const r of a.recipients) recTotals.set(r.name, (recTotals.get(r.name) || 0) + r.amount);
+  for (const a of drawn) { const v = views.get(a.number); if (v) for (const r of v.top) recTotals.set(r.name, (recTotals.get(r.name) || 0) + r.amount); }
   const keep = new Set([...recTotals.entries()].sort((x, y) => y[1] - x[1]).slice(0, state.topn).map((e) => e[0]));
 
-  const nodes = new Map(); const links = [];
+  const nodes = new Map(); const links = []; const recAccounts = [];
   const node = (id, props) => { if (!nodes.has(id)) nodes.set(id, { id, ...props, in: 0, out: 0 }); return nodes.get(id); };
   const link = (s, t, v, props = {}) => { if (v <= 0) return; links.push({ s, t, v, ...props }); nodes.get(s).out += v; nodes.get(t).in += v; };
 
@@ -410,29 +522,31 @@ function buildGraph(year) {
       continue;
     }
     const id = "acct:" + a.number;
-    node(id, { col: 2, label: a.label, acct: a, color: g.color, terminal: !a.drill || !showRec, endpoint: !a.drill });
+    const view = views.get(a.number);
+    node(id, { col: 2, label: a.label, acct: a, color: g.color, terminal: !view, endpoint: !a.drill });
     link(agId, id, gross, { color: g.color });
     addOffset(id, a, gross);
-    if (!showRec || !a.drill) continue;
+    if (!a.drill || (!view && !a.recipients_unavailable) || (state.money && !view)) continue;
+    if (view) recAccounts.push(a);
     if (a.recipients_unavailable) {
       node("rec:__ua", { col: 3, label: "Recipients not retrieved (API timeout)", kind: "nl" });
       link(id, "rec:__ua", a.obligated, { color: g.color });
       continue;
     }
-    let otherAmt = (a.other_recipients ? a.other_recipients.amount : 0);
-    for (const r of a.recipients || []) {
+    let otherAmt = view.other;
+    for (const r of view.top) {
       if (keep.has(r.name)) {
         const rid = "rec:" + r.name;
-        node(rid, { col: 3, label: titleCase(r.name), undisclosed: r.undisclosed, kind: "rec", rid: r.id });
+        node(rid, { col: 3, label: titleCase(r.name), name: r.name, undisclosed: r.undisclosed, kind: "rec", rid: r.id });
         link(id, rid, r.amount, { color: g.color });
       } else otherAmt += r.amount;
     }
     if (otherAmt > 0) { node("rec:__other", { col: 3, label: "Other recipients", kind: "other" }); link(id, "rec:__other", otherAmt, { color: g.color }); }
-    const nl = a.not_linked || 0;
+    const nl = view.nl;
     if (nl > 0) { node("rec:__nl", { col: 3, label: "Not linked to a recipient", kind: "nl" }); link(id, "rec:__nl", nl, { color: g.color }); }
   }
   for (const n of nodes.values()) if (n.folded) n.label = `Smaller ${groupOf(n.agency).key === "Other agencies" ? shortAgency(n.agency) : groupOf(n.agency).key} accounts (${n.folded.length})`;
-  return { nodes: [...nodes.values()].filter((n) => n.in > 0 || n.out > 0), links, negative };
+  return { nodes: [...nodes.values()].filter((n) => n.in > 0 || n.out > 0), links, negative, keep, recAccounts, views, mismatched };
 }
 
 function renderSankey(graph) {
@@ -448,19 +562,20 @@ function renderSankey(graph) {
   const hasRec = graph.nodes.some((n) => n.col === 3);
   const W = Math.max(900, wrap.clientWidth), PAD = 6, NW = 12;
   // narrow right-hand column for the last column's labels; bands get the rest
-  const LBL = hasRec ? 196 : 240;
+  const LBL = hasRec ? 150 : 210;
   const colX = (hasRec ? [0, 0.2, 0.47, 1] : [0, 0.3, 1, 1]).map((f) => 4 + f * (W - 4 - LBL - NW));
   const cols = [0, 1, 2, 3].map((c) => graph.nodes.filter((n) => n.col === c));
   for (const n of graph.nodes) n.value = Math.max(n.in, n.out);
   const rank = (n) => (n.kind === "other" ? -2 : n.kind === "nl" ? -3 : n.kind === "off" ? -4 : n.folded ? -1 : 0);
   const vord = (n) => n.id === "src:vF" ? 0 : n.id === "src:vX" ? 9999 : n.id === "src:vOld" ? 9000 : 3000 - (+n.id.slice(5) || 0);
   cols.forEach((c, ci) => c.sort((a, b) => ci === 0 && a.vkey && b.vkey ? vord(a) - vord(b) : (rank(b) - rank(a)) || (b.value - a.value)));
-  const H = Math.max(600, Math.max(...cols.map((c) => c.length)) * 15 + 40);
+  const TOP = 30; // room for the column headers
+  const H = TOP - 10 + Math.max(600, Math.max(...cols.map((c) => c.length)) * 15 + 40);
   const minH = 2;
-  const k = Math.min(...cols.filter((c) => c.length).map((c) => (H - 20 - PAD * (c.length - 1) - minH * c.length) / c.reduce((s, n) => s + n.value, 0)));
+  const k = Math.min(...cols.filter((c) => c.length).map((c) => (H - TOP - 10 - PAD * (c.length - 1) - minH * c.length) / c.reduce((s, n) => s + n.value, 0)));
   const lastCol = hasRec ? 3 : 2;
   cols.forEach((c, ci) => {
-    let y = 10;
+    let y = TOP;
     for (const n of c) {
       n.x = colX[ci]; n.h = Math.max(minH, n.value * k);
       const slot = ci === lastCol ? Math.max(n.h, 13) : n.h;  // every last-column node gets a label line
@@ -471,6 +586,13 @@ function renderSankey(graph) {
   const HH = Math.max(H, ...cols.map((c) => c.bottom || 0)) + 10;
   svg.setAttribute("viewBox", `0 0 ${W} ${HH}`); svg.setAttribute("width", W); svg.setAttribute("height", HH);
 
+  // column headers
+  const heads = [state.left === "year" ? "Appropriation year" : "Budget scope", "Managing agency", "Account", hasRec ? "Recipient" : null];
+  heads.forEach((h, ci) => {
+    if (!h || !cols[ci].length) return;
+    const t = el("text", { x: colX[ci], y: 14, class: "col-head" }, svg); t.textContent = h;
+  });
+  el("line", { x1: 0, x2: W, y1: 21, y2: 21, stroke: css("--grid") }, svg);
   const defs = el("defs", {}, svg);
   const pat = el("pattern", { id: "hatch", width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
   el("rect", { width: 5, height: 5, fill: css("--surface") }, pat);
@@ -502,9 +624,13 @@ function renderSankey(graph) {
       const val = money(n.value);
       const mark = n.endpoint && !n.folded ? "◆ " : "";
       // last column lives in a narrow gutter: shorten the name so name + amount fit
-      const maxChars = isLast ? Math.floor((LBL - 8) / 6.1) - val.length - 1 : n.col === 2 ? 40 : 24;
+      const maxChars = isLast ? Math.floor((LBL - 8) / 5.6) - val.length - 1 : n.col === 2 ? 40 : 24;
       t.textContent = clip(mark + n.label, maxChars);
       const v = el("tspan", { class: "muted", dx: 5 }, t); v.textContent = val;
+      if (isLast) { // shorten the name until name + amount fit the label column
+        const full = mark + n.label; let len = Math.min(full.length, maxChars);
+        while (len > 4 && t.getComputedTextLength() > LBL - 14) { len--; t.firstChild.textContent = clip(full, len); }
+      }
       if (!isLast) { t.setAttribute("paint-order", "stroke"); t.setAttribute("stroke", css("--surface")); t.setAttribute("stroke-width", 3); t.setAttribute("stroke-linejoin", "round"); }
     }
     g.addEventListener("mousemove", (ev) => { showTip(nodeTip(n), ev); focus(n, true); });
@@ -524,6 +650,9 @@ function renderSankey(graph) {
 }
 // what a click on a node does: filter (agency, appropriation year) or open its USAspending page
 function nodeAction(n) {
+  if (n.kind === "other") return () => openDetail({ kind: "other" });
+  if (n.kind === "nl" && n.id === "rec:__nl") return () => openDetail({ kind: "nl" });
+  if (n.kind === "rec" && n.undisclosed) return () => openDetail({ kind: "grp", name: n.name });
   if (n.agencyKey) return () => setFilter({ agency: state.agency === n.agencyKey ? null : n.agencyKey });
   if (n.moneyKey) return () => setFilter({ money: state.money === n.moneyKey ? null : n.moneyKey });
   if (n.kind === "rec" && n.rid && !n.undisclosed) return () => openExternal(usaRecipient(n.rid));
@@ -582,11 +711,13 @@ function nodeTip(n) {
   if (n.agencyKey) h += `<div class="note">${state.agency === n.agencyKey ? "Click to show all agencies again." : "Click to filter every chart to this agency."}</div>`;
   if (n.moneyKey) h += `<div class="note">${state.money === n.moneyKey ? "Click to show all appropriation years again." : "Click to filter every chart to this year's money."}</div>`;
   if (n.acct) h += `<div class="note">Click to open this account on USAspending (new tab).</div>`;
-  if (n.undisclosed) h += `<div class="note">Aggregated or withheld by USAspending (e.g. for security or privacy).</div>`;
+  if (n.undisclosed) h += `<div class="note">${esc(placeholderNote(n.name))}</div>`;
   if (n.kind === "nl") h += `<div class="note">Account obligations not linked to an award: payroll, rent, interagency payments, or awards agencies did not link to an account.</div>`;
   if (n.kind === "off") h += `<div class="note">New obligations were partly cancelled out by deobligations (cancelled or reduced awards) of older money. This balances gross new obligations to net obligations; it is not money paid to anyone.</div>`;
   if (n.vkey) h += `<div class="note">Gross new obligations drawn from this appropriation year, before deobligations.</div>`;
-  if (n.kind === "other") h += `<div class="note">All recipients outside the top ${state.topn} shown.</div>`;
+  if (n.kind === "other") h += `<div class="note">All recipients outside the top ${state.topn} shown. Click to list them.</div>`;
+  if (n.id === "rec:__nl") h += `<div class="note">Click for each account's share and what kind of spending it is.</div>`;
+  if (n.kind === "rec" && n.undisclosed) h += `<div class="note">Click to see which accounts it comes from and search its awards on USAspending.</div>`;
   return h;
 }
 
@@ -595,21 +726,25 @@ function renderFlow(year) {
   const accts = yearAccounts(year);
   const obl = accts.reduce((s, a) => s + amountOf(a), 0);
   const esf = accts.find((a) => a.number === "072-1037");
-  const linked = accts.filter((a) => a.drill).reduce((s, a) => s + (a.linked_net || 0), 0);
+  const linked = graph.recAccounts.reduce((s, a) => s + graph.views.get(a.number).linked, 0);
   const thru = year.data_through ? new Date(year.data_through).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }) : "period 12";
   $("#flow-sub").textContent = `FY${state.fy} (Oct 1, ${state.fy - 1} – Sep 30, ${state.fy}) · data through ${thru} · ${accts.length} accounts`;
   setNote("#flow-fnote", (state.agency || state.money ? `Showing <b>${esc(scopeText())}</b>.` : "")
-    + (state.money ? " Recipients aren't split by appropriation year yet, so the chart stops at accounts." : ""));
+    + (state.money ? (graph.recAccounts.length
+      ? " Recipients by appropriation year come from USAID's award-level reports (File C), so only USAID accounts continue to recipients; other accounts stop at the account."
+        + (graph.mismatched.length ? ` ${graph.mismatched.length} USAID account${graph.mismatched.length > 1 ? "s" : ""} also stop${graph.mismatched.length > 1 ? "" : "s"} there (${graph.mismatched.map((a) => `${esc(clip(a.label, 32))} ${esc(a.number)}`).join("; ")}): ${graph.mismatched.length > 1 ? "their" : "its"} award-level reports put obligations on different appropriation years than the account balances do, so a recipient split would be unreliable.` : "")
+      : AWARDS[state.fy] || !AWARD_INDEX[String(state.fy)] ? " Recipients by appropriation year are available for USAID accounts only, so the chart stops at accounts." : " Loading recipients by appropriation year…") : ""));
   $("#flow-stats").innerHTML = statBoxes([
     ["Net obligations", money(obl), state.money ? moneyLabel(state.money) : state.agency ? state.agency : "151 + ESF"],
     ["of which ESF", esf ? money(amountOf(esf)) : "—", "152 exception"],
-    ["Linked to named recipients", state.money ? "—" : money(linked), state.money ? "not split by appropriation year" : "from followed accounts"],
+    ["Linked to recipients", graph.recAccounts.length ? money(linked) : "—", state.money ? (graph.recAccounts.length ? "USAID accounts, award-level reports" : "USAID accounts only") : "from followed accounts"],
     ["Accounts", String(accts.length), `${accts.filter((a) => a.drill).length} followed to recipients`],
   ]);
   const groups = state.agency ? [groupByKey(state.agency)] : [...AGENCY_GROUPS, OTHER_GROUP];
   $("#legend").innerHTML = groups.map((g) => `<span><i class="sw" style="background:var(${g.color})"></i>${g.key}</span>`).join("")
-    + (state.money ? "" : `<span><i class="sw" style="background:var(--neutral)"></i>Recipient</span><span><i class="sw hatch"></i>Undisclosed / aggregated</span><span><i class="sw" style="background:var(--neutral-2)"></i>Other / not linked</span>`);
+    + (!graph.recAccounts.length ? "" : `<span><i class="sw" style="background:var(--neutral)"></i>Recipient</span><span><i class="sw hatch"></i>Undisclosed / aggregated</span><span><i class="sw" style="background:var(--neutral-2)"></i>Other / not linked</span>`);
   renderSankey(graph);
+  LAST_GRAPH = graph; renderDetail(false);
   $("#neg-list").innerHTML = graph.negative.length
     ? "<b>Net negative obligations (not drawn):</b> " + graph.negative.sort((a, b) => amountOf(a) - amountOf(b))
         .map((a) => `${esc(a.label)} (${esc(a.number)}) ${money(amountOf(a))}`).join(" · ")
@@ -628,6 +763,404 @@ function renderFlow(year) {
   };
   $("#flow-table").innerHTML = `<table><thead><tr><th>From</th><th>To</th><th class="num">Obligated</th><th>Look up</th></tr></thead><tbody>${
     rows.map((r) => `<tr><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="num">${money(r[3])}</td><td>${links(r[4])}</td></tr>`).join("")}</tbody></table>`;
+}
+
+// ---------- detail panel: what's inside a grouped box ----------
+let LAST_GRAPH = null, DETAIL = null;
+const DETAIL_CACHE = new Map();
+function loadDetails(fy) {
+  if (!DETAIL_CACHE.has(fy)) {
+    const name = (DATA.detail_files || {})[String(fy)];
+    DETAIL_CACHE.set(fy, name ? fetch("data/" + name).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }) : Promise.reject(new Error("no file")));
+  }
+  return DETAIL_CACHE.get(fy);
+}
+const PLACEHOLDER_NOTES = {
+  "MISCELLANEOUS FOREIGN AWARDEES": "A name used in place of foreign recipients that aren't named in the public data.",
+  "FOREIGN AWARDEES (UNDISCLOSED)": "Foreign recipients whose names are withheld in the public data.",
+  "DOMESTIC AWARDEES (UNDISCLOSED)": "U.S. recipients whose names are withheld in the public data.",
+  "BLANK RECIPIENT": "Award records reported without a recipient name.",
+  "REDACTED DUE TO PII": "Awards to individuals, withheld to protect personal information.",
+};
+const placeholderNote = (name) => PLACEHOLDER_NOTES[(name || "").toUpperCase()] || "A grouping used in place of recipients that aren't named in the public data.";
+const searchLink = (d, number, name) => {
+  const h = d.accounts[number] && d.accounts[number].search[name || ""];
+  return h ? `<a href="${esc(d.search_url + h)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Search awards</a>` : "";
+};
+const SEARCH_CAVEAT = "USAspending's search lists whole awards, so its amounts include money from other accounts and years and are often larger than the share shown here.";
+
+// largest awards behind a placeholder name (USAID File C), for the accounts and appropriation year in view
+function placeholderAwards(name, g) {
+  const aw = AWARDS[state.fy];
+  const ph = aw && aw.placeholders[String(name).toUpperCase()];
+  if (!ph) return g.recAccounts.some(isUSAIDAcct) ? `<p class="note-box">Award details aren't available for this grouping in FY${state.fy}.</p>` : "";
+  const accts = new Set(g.recAccounts.map((a) => a.number));
+  const list = ph.awards.filter((x) => accts.has(x[5]) && moneyMatch(x[6]));
+  if (!list.length) return "";
+  const lab = new Map(g.recAccounts.map((a) => [a.number, a.label]));
+  return `<h3 style="margin-top:14px">Largest awards <span class="muted">(USAID accounts; ${list.length} of ${ph.count.toLocaleString()} awards this year)</span></h3>
+    <div class="tbl"><table><thead><tr><th>Award</th><th>Purpose (as described in the award)</th><th>Place of performance</th><th>Account</th><th class="num">Amount</th></tr></thead><tbody>${
+    list.map(([id, desc, country, st, type, acct, v, amt, url]) => `<tr><td>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(id || "award")}</a>` : esc(id)}<div class="muted" style="font-size:12px">${esc(titleCase(type || ""))}</div></td><td>${esc(desc ? desc.charAt(0) + desc.slice(1).toLowerCase() : "")}</td><td>${esc(titleCase([st, country].filter(Boolean).join(", ")))}</td><td>${esc(clip(lab.get(acct) || acct, 30))}<div class="muted" style="font-size:12px">${esc(moneyLabel(moneyKey(v)))}</div></td><td class="num">${money(amt)}</td></tr>`).join("")
+    }</tbody></table></div><p class="note-box">Amounts are this account's obligations on each award during FY${state.fy}, from USAID's award-level account reports (File C).</p>`;
+}
+
+function openDetail(sel) { DETAIL = { ...sel, shown: 60, q: "" }; renderDetail(true); }
+function closeDetail() { DETAIL = null; const p = $("#detail"); p.hidden = true; p.innerHTML = ""; }
+
+async function renderDetail(scroll) {
+  const p = $("#detail");
+  if (!DETAIL || !LAST_GRAPH) return closeDetail();
+  const g = LAST_GRAPH, fy = state.fy, sel = DETAIL;
+  const nodeId = sel.kind === "other" ? "rec:__other" : sel.kind === "nl" ? "rec:__nl" : "rec:" + sel.name;
+  const node = g.nodes.find((n) => n.id === nodeId);
+  if (!node) return closeDetail();
+  p.hidden = false;
+  let d;
+  try { d = await loadDetails(fy); } catch (e) { p.innerHTML = `<p class="err">Couldn't load the recipient lists for FY${fy}.</p>`; return; }
+  if (DETAIL !== sel || state.fy !== fy) return; // something else was opened meanwhile
+  const head = (title, sub) => `<div class="detail-head"><div><h3>${title}</h3><div class="sub">${sub}</div></div><button type="button" class="btn" id="detail-close">Close</button></div>`;
+  const scope = `FY${fy} · ${esc(state.agency || "all agencies")} · ${money(node.value)} in the chart`;
+  let html = "";
+
+  if (sel.kind === "other") {
+    // rebuild the box exactly: every positive amount from an account in the chart that isn't drawn as its own box
+    const byName = new Map();
+    for (const a of g.recAccounts) {
+      const view = g.views.get(a.number);
+      // skip exactly the entries drawn as their own box (several entries can share a name)
+      const drawn = new Map();
+      for (const r of view.top) if (g.keep.has(r.name)) drawn.set(r.name + "|" + r.amount, (drawn.get(r.name + "|" + r.amount) || 0) + 1);
+      for (const [name, amt, rid0, und] of view.all || (d.accounts[a.number] || {}).recipients || []) {
+        const rid = und ? null : rid0;
+        if (amt <= 0) continue;
+        const dk = name + "|" + amt;
+        if (drawn.get(dk)) { drawn.set(dk, drawn.get(dk) - 1); continue; }
+        const e = byName.get(name) || { name, amt: 0, rid, accts: [] };
+        e.amt += amt; e.accts.push([a, amt]);
+        if (rid && !(e.rid && (DATA.recipient_info || {})[e.rid])) e.rid = rid; // prefer an id that has a profile
+        byName.set(name, e);
+      }
+    }
+    const all = [...byName.values()].sort((x, y) => y.amt - x.amt);
+    const total = all.reduce((s, e) => s + e.amt, 0);
+    const q = sel.q.trim().toUpperCase();
+    const rows = q ? all.filter((e) => e.name.toUpperCase().includes(q)) : all;
+    const show = rows.slice(0, sel.shown);
+    const look = (e) => {
+      const info = e.rid && (DATA.recipient_info || {})[e.rid];
+      if (info) return `<a href="${esc(usaRecipient(e.rid))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Profile</a>`;
+      if (!e.rid) return e.accts.map(([a]) => searchLink(d, a.number, e.name)).filter(Boolean).slice(0, 1).join("");
+      return "";
+    };
+    html = head(`Other recipients <span class="muted">(${all.length.toLocaleString()})</span>`, scope)
+      + `<div class="tools"><input type="search" id="detail-q" placeholder="Search recipient names" value="${esc(sel.q)}" aria-label="Search recipient names"><span class="muted">${rows.length.toLocaleString()} shown of ${all.length.toLocaleString()} · ${money(rows.reduce((s, e) => s + e.amt, 0))}</span></div>`
+      + `<div class="tbl"><table><thead><tr><th>Recipient</th><th class="num">Amount</th><th>From</th><th>Look up</th></tr></thead><tbody>${
+        show.map((e) => `<tr><td>${esc(titleCase(e.name))}${e.rid ? "" : `<span class="tag">not named</span>`}</td><td class="num">${money(e.amt)}</td><td>${
+          e.accts.sort((x, y) => y[1] - x[1]).map(([a, v]) => `${esc(clip(a.label, 34))}${e.accts.length > 1 ? ` <span class="muted">${money(v)}</span>` : ""}`).join("<br>")}</td><td>${look(e)}</td></tr>`).join("")
+      }</tbody></table></div>`
+      + (rows.length > show.length ? `<p><button type="button" class="link-btn" id="detail-more">Show ${Math.min(200, rows.length - show.length)} more</button></p>` : "")
+      + `<p class="note-box">Amounts are each recipient's net obligations from the accounts in the chart during FY${fy}. Profile links are given for recipients with $1M or more from one account in one year; for smaller ones, each account's awards can be searched: ${
+        g.recAccounts.filter((a) => d.accounts[a.number]).map((a) => `${esc(clip(a.label, 30))} (${searchLink(d, a.number)})`).join(" · ")}. ${SEARCH_CAVEAT}</p>`
+      + (Math.abs(total - node.value) > 1e3 ? `<p class="err">Check: this list adds up to ${money(total)}, the chart shows ${money(node.value)}.</p>` : "");
+  } else if (sel.kind === "nl") {
+    const V = (a) => g.views.get(a.number);
+    const rows = g.recAccounts.filter((a) => V(a).nl > 0).sort((x, y) => V(y).nl - V(x).nl);
+    const aw = AWARDS[fy];
+    const OC = [["Personnel compensation and benefits", "Personnel", "--s4"], ["Contractual services and supplies", "Contracts & supplies", "--s2"],
+      ["Grants and fixed charges", "Grants", "--s1"], ["Acquisition of assets", "Assets", "--s3"]];
+    const ocBar = (a) => {
+      const oc = a.object_classes || {}, tot = Object.values(oc).reduce((s, v) => s + Math.max(0, v), 0);
+      if (!tot) return "";
+      const parts = OC.map(([k, , c]) => [Math.max(0, oc[k] || 0) / tot, c]);
+      const other = 1 - parts.reduce((s, x) => s + x[0], 0);
+      const tip = OC.map(([k, l]) => `${l} ${pct(Math.max(0, oc[k] || 0) / tot)}`).join(", ") + `, other ${pct(Math.max(0, other))}`;
+      return `<div class="mini" title="${esc(tip)}" aria-label="${esc(tip)}">${parts.map(([f, c]) => `<i style="width:${(f * 100).toFixed(1)}%;background:var(${c})"></i>`).join("")}</div>`;
+    };
+    html = head("Not linked to a recipient", scope)
+      + `<p class="sub">The part of each account's obligations that isn't tied to any award in the public data: payroll, rent and other operating costs, payments to other federal agencies, and awards an agency didn't link to the account. There are no recipients to list; the bar shows what kind of spending the <b>whole account</b> went to, which hints at what the unlinked part is.</p>`
+      + `<div class="legend">${OC.map(([, l, c]) => `<span><i class="sw" style="background:var(${c})"></i>${l}</span>`).join("")}<span><i class="sw" style="background:var(--grid)"></i>Other</span></div>`
+      + `<div class="tbl"><table><thead><tr><th>Account</th><th class="num">Net obligations</th><th class="num">Linked to awards</th><th class="num">Not linked</th><th class="num">Share</th><th class="num" title="Obligations an agency reported against an award ID it didn't link to a recipient (USAID File C)">of which unmatched awards</th><th>Whole account by type</th><th>Look up</th></tr></thead><tbody>${
+        rows.map((a) => { const v = V(a), tot = amountOf(a), um = aw && isUSAIDAcct(a) && !state.money ? (aw.unlinked[a.number] || 0) : null;
+          return `<tr><td>${esc(a.label)}<div class="muted" style="font-size:12px">${esc(a.number)}</div></td><td class="num">${money(tot)}</td><td class="num">${money(v.linked)}</td><td class="num">${money(v.nl)}</td><td class="num">${tot > 0 ? pct(v.nl / tot) : ""}</td><td class="num">${um == null ? "—" : money(um)}</td><td>${ocBar(a)}</td><td><a href="${esc(usaAccount(a.number))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Account</a></td></tr>`; }).join("")
+      }</tbody></table></div><p class="note-box">The USAspending account page breaks the account down further by program activity and object class.</p>`;
+  } else {
+    const rows = g.recAccounts.map((a) => [a, (g.views.get(a.number).all || (d.accounts[a.number] || {}).recipients || []).filter((r) => r[0] === sel.name).reduce((s, r) => s + r[1], 0)])
+      .filter(([, v]) => Math.abs(v) >= 1).sort((x, y) => y[1] - x[1]);
+    html = head(esc(titleCase(sel.name)), scope)
+      + `<p class="sub">${esc(placeholderNote(sel.name))} The awards themselves are public: each one has a description, a place of performance and an amount. Use the search links to see them.</p>`
+      + `<div class="tbl"><table><thead><tr><th>Account</th><th class="num">Amount</th><th>Look up</th></tr></thead><tbody>${
+        rows.map(([a, v]) => `<tr><td>${esc(a.label)}<div class="muted" style="font-size:12px">${esc(a.number)} · ${esc(groupOf(a.agency).key)}</div></td><td class="num">${money(v)}</td><td>${searchLink(d, a.number, sel.name)}</td></tr>`).join("")
+      }</tbody></table></div>` + placeholderAwards(sel.name, g) + `<p class="note-box">${SEARCH_CAVEAT}</p>`;
+  }
+  p.innerHTML = html;
+  $("#detail-close").onclick = closeDetail;
+  const qi = $("#detail-q");
+  if (qi) qi.oninput = (e) => { DETAIL.q = e.target.value; DETAIL.shown = 60; renderDetail().then(() => { const n = $("#detail-q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); };
+  const more = $("#detail-more");
+  if (more) more.onclick = () => { DETAIL.shown += 200; renderDetail(); };
+  if (scroll) p.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// ---------- USAID awards in the U.S. and across recipients (File C) ----------
+const TYPE_ORDER = [["international", "International organizations", "--s1"], ["company", "Companies", "--s2"],
+  ["nonprofit", "Nonprofits", "--s3"], ["university", "Universities", "--s4"], ["government", "Governments", "--s5"],
+  ["unclassified", "Not classified", "--neutral-2"], ["not_named", "Recipient not named", "hatch"]];
+const typeLabel = (t) => (TYPE_ORDER.find((x) => x[0] === t) || [0, t])[1];
+const STATE_NAMES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico", GU: "Guam", VI: "U.S. Virgin Islands", AS: "American Samoa", MP: "Northern Mariana Islands" };
+// tile-grid map: one equal square per state, so small states are as visible as large ones
+const TILES = { AK: [0, 0], ME: [11, 0], VT: [10, 1], NH: [11, 1], WA: [1, 2], ID: [2, 2], MT: [3, 2], ND: [4, 2], MN: [5, 2], IL: [6, 2], WI: [7, 2], MI: [8, 2], NY: [9, 2], RI: [10, 2], MA: [11, 2],
+  OR: [1, 3], NV: [2, 3], WY: [3, 3], SD: [4, 3], IA: [5, 3], IN: [6, 3], OH: [7, 3], PA: [8, 3], NJ: [9, 3], CT: [10, 3],
+  CA: [1, 4], UT: [2, 4], CO: [3, 4], NE: [4, 4], MO: [5, 4], KY: [6, 4], WV: [7, 4], VA: [8, 4], MD: [9, 4], DE: [10, 4],
+  AZ: [2, 5], NM: [3, 5], KS: [4, 5], AR: [5, 5], TN: [6, 5], NC: [7, 5], SC: [8, 5], DC: [9, 5],
+  OK: [4, 6], LA: [5, 6], MS: [6, 6], AL: [7, 6], GA: [8, 6], HI: [0, 7], TX: [4, 7], FL: [9, 7],
+  PR: [10, 7], VI: [11, 7], GU: [0, 8], AS: [1, 8], MP: [2, 8] };
+const MAP_RAMP = ["#d3e6fc", "#9cc7f5", "#5ea3ee", "#2f7fd6", "#1a5fb0"];
+const MAP_BINS = [1e6, 1e7, 1e8, 1e9]; // under $1M, $1–10M, $10–100M, $100M–1B, $1B and over
+const mapBin = (v) => (v <= 0 ? -1 : MAP_BINS.filter((t) => v >= t).length);
+let mapMode = "rec", mapSel = null, concExclude = false;
+
+const awardScopeOK = () => !state.agency || state.agency === "USAID";
+const TOTALS_CACHE = new Map();
+// net obligations per recipient for a year and the selected appropriation year
+function recTotalsFor(aw) {
+  const key = aw.fiscal_year + "|" + state.money;
+  if (!TOTALS_CACHE.has(key)) {
+    const t = new Float64Array(aw.recipients.length);
+    for (const [ri, , k, v] of aw.flows) if (moneyMatch(k)) t[ri] += v;
+    TOTALS_CACHE.set(key, t);
+  }
+  return TOTALS_CACHE.get(key);
+}
+function hatchDef(svg, id) {
+  const pat = el("pattern", { id, width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, el("defs", {}, svg));
+  el("rect", { width: 5, height: 5, fill: css("--surface") }, pat);
+  el("line", { x1: 0, y1: 0, x2: 0, y2: 5, stroke: css("--neutral"), "stroke-width": 2.5 }, pat);
+  return `url(#${id})`;
+}
+function scopeGate(prefix) {
+  // these views use USAID's award-level reports only
+  if (awardScopeOK()) return false;
+  for (const id of ["-stats", "-legend", "-note", "-table"]) { const e = $("#" + prefix + id); if (e) e.innerHTML = ""; }
+  return true;
+}
+// with an appropriation year selected, compare the award-level total with the account balances
+function moneyCheckNote(fy) {
+  const aw = AWARDS[fy], year = DATA.years.find((y) => y.fiscal_year === fy);
+  if (!state.money || !aw || !year) return "";
+  const fc = aw.flows.reduce((s, f) => s + (moneyMatch(f[2]) ? f[3] : 0), 0);
+  const api = year.accounts.filter((a) => isUSAIDAcct(a)).reduce((s, a) => s + amountOf(a), 0);
+  return ` For FY${fy}, award-level reports put <b>${money(fc)}</b> of USAID award obligations on ${esc(moneyLabel(state.money))}; USAID's account balances show <b>${money(api)}</b> obligated from it in all (including costs that aren't awards). The two reports don't always assign the same appropriation year, so treat appropriation-year figures here as approximate.`;
+}
+const notReady = (fy) => (AWARD_INDEX[String(fy)] ? "Loading award data…" : `No award-level data for FY${fy}.`);
+
+function renderMap() {
+  const svg = $("#usmap"); svg.innerHTML = "";
+  $("#map-mode").innerHTML = [["rec", "Where recipients are based"], ["pop", "Where the work is done"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === mapMode}">${l}</button>`).join("");
+  $("#map-mode").onclick = (e) => { const b = e.target.closest("button"); if (b) { mapMode = b.dataset.k; mapSel = null; renderMap(); } };
+  $("#map-sub").textContent = mapMode === "rec"
+    ? `Net obligations on USAID awards in FY${state.fy}, by the state of each recipient's address. Many recipients that work abroad are headquartered in the U.S., so this shows where organizations are based, not where the money is spent.`
+    : `Net obligations on USAID awards in FY${state.fy}, by the state where the award's work is done (its primary place of performance).`;
+  if (scopeGate("map")) {
+    setNote("#map-fnote", `This view covers USAID's own award reports. <button type="button" class="link-btn" id="map-usaid">Show USAID</button> or clear the agency filter.`);
+    $("#map-usaid").onclick = () => setFilter({ agency: "USAID" });
+    $("#map-detail").hidden = true; svg.setAttribute("width", 0); svg.setAttribute("height", 0); return;
+  }
+  const aw = AWARDS[state.fy];
+  setNote("#map-fnote", (state.money ? `Showing <b>${esc(moneyLabel(state.money))}</b> only.` + moneyCheckNote(state.fy) + " " : "") + (aw ? "" : notReady(state.fy)));
+  if (!aw) { $("#map-stats").innerHTML = ""; $("#map-table").innerHTML = ""; $("#map-legend").innerHTML = ""; $("#map-note").innerHTML = ""; $("#map-detail").hidden = true; return; }
+  const tot = recTotalsFor(aw), by = new Map();
+  const add = (st, v, ri) => { const e = by.get(st) || { v: 0, recs: [] }; e.v += v; if (ri != null) e.recs.push([ri, v]); by.set(st, e); };
+  let stats;
+  if (mapMode === "rec") {
+    let us = 0, abroad = 0, nn = 0, nus = 0;
+    aw.recipients.forEach((r, ri) => {
+      const v = tot[ri]; if (!v) return;
+      if (r[2] === "not_named") { nn += v; return; }
+      if (r[3] === "USA" && r[4]) { us += v; if (v > 0) nus++; add(r[4], v, ri); } else abroad += v;
+    });
+    const named = us + abroad;
+    stats = [["Recipients based in the U.S.", money(us), named ? pct(us / named) + " of named recipients' award money" : ""],
+      ["U.S.-based recipients", nus.toLocaleString(), "with positive net obligations"],
+      ["Recipients based abroad", money(abroad), named ? pct(abroad / named) : ""],
+      ["Recipient not named", money(nn), "not mapped: the public address is a placeholder"]];
+  } else {
+    let us = 0, multi = 0;
+    for (const [st, k, v] of aw.pop) if (moneyMatch(k)) { if (st === "MULTI") multi += v; else { us += v; add(st, v); } }
+    const all = aw.countries.pop.filter((c) => moneyMatch(c[1])).reduce((s, c) => s + c[2], 0);
+    const abroad = new Map();
+    for (const [c, k, v] of aw.countries.pop) if (moneyMatch(k) && c !== "UNITED STATES" && c !== "USA") abroad.set(c, (abroad.get(c) || 0) + v);
+    const topAb = [...abroad.entries()].sort((x, y) => y[1] - x[1])[0];
+    stats = [["Work done in the U.S.", money(us + multi), all ? pct((us + multi) / all) + " of all USAID award money" : ""],
+      ["Work done abroad", money(all - us - multi), all ? pct((all - us - multi) / all) : ""],
+      ["Largest place abroad", topAb ? titleCase(topAb[0]) : "—", topAb ? money(topAb[1]) : ""],
+      ["Several U.S. states", money(multi), "not mapped to one state"]];
+  }
+  $("#map-stats").innerHTML = statBoxes(stats);
+  // tiles
+  const W = Math.max(520, Math.min(svg.parentElement.clientWidth, 760)), cs = Math.floor((W - 4) / 12), H = cs * 9 + 6;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
+  for (const [st, [cx, cy]] of Object.entries(TILES)) {
+    const e = by.get(st), v = e ? e.v : 0, b = mapBin(v);
+    const g = el("g", { class: "tile" + (mapSel === st ? " sel" : ""), tabindex: 0, role: "button", "aria-label": `${STATE_NAMES[st]}: ${money(v)}` }, svg);
+    const x = 2 + cx * cs, y = 2 + cy * cs + (cy >= 8 ? 4 : 0);
+    el("rect", { x: x + 1, y: y + 1, width: cs - 2, height: cs - 2, rx: 4, fill: b < 0 ? css("--grid") : MAP_RAMP[b] }, g);
+    const dark = b >= 3;
+    const t = el("text", { x: x + cs / 2, y: y + cs / 2 - (cs >= 44 ? 6 : 0), "text-anchor": "middle", "dominant-baseline": "middle", "font-weight": 600, style: `fill:${dark ? "#fff" : "#191919"}` }, g); t.textContent = st;
+    if (cs >= 44 && v > 0) { const t2 = el("text", { x: x + cs / 2, y: y + cs / 2 + 10, "text-anchor": "middle", "dominant-baseline": "middle", "font-size": 10.5, style: `fill:${dark ? "#fff" : "#191919"}` }, g); t2.textContent = money(v); }
+    const tipHtml = () => {
+      let h = `<b>${esc(STATE_NAMES[st])}</b>${row(mapMode === "rec" ? "Recipients based here" : "Work done here", money(v))}`;
+      if (mapMode === "rec" && e) {
+        const recs = e.recs.filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]);
+        h += row("Recipients", String(recs.length));
+        for (const [ri, rv] of recs.slice(0, 5)) h += row(clip(titleCase(aw.recipients[ri][0]), 34) + " · " + typeLabel(aw.recipients[ri][2]), money(rv));
+        if (recs.length) h += `<div class="note">Click to list every recipient based here.</div>`;
+      }
+      return h;
+    };
+    g.addEventListener("mousemove", (ev) => showTip(tipHtml(), ev));
+    g.addEventListener("mouseleave", hideTip);
+    const pick = () => { if (mapMode !== "rec") return; hideTip(); mapSel = mapSel === st ? null : st; renderMap(); if (mapSel) $("#map-detail").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+    g.addEventListener("click", pick);
+    g.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
+  }
+  const labs = ["Under $1M", "$1M–10M", "$10M–100M", "$100M–1B", "$1B or more"];
+  $("#map-legend").innerHTML = labs.map((l, i) => `<span><i class="sw" style="background:${MAP_RAMP[i]}"></i>${l}</span>`).join("") + `<span><i class="sw" style="background:var(--grid)"></i>None or net negative</span>`;
+  $("#map-note").innerHTML = mapMode === "rec"
+    ? "Each recipient is placed at its most common address on its awards. International organizations with U.S. offices (for example the World Bank and the World Food Programme in Washington, DC) count where that office is. Hover a state for its largest recipients; click it to list them all."
+    : "Place of performance is the main place an award's work is carried out, as the agency reported it. Awards performed in more than one state are counted under “Several U.S. states”.";
+  const rowsT = [...by.entries()].sort((x, y) => y[1].v - x[1].v);
+  $("#map-table").innerHTML = `<table><thead><tr><th>State</th><th class="num">${mapMode === "rec" ? "Recipients based here" : "Work done here"}</th>${mapMode === "rec" ? `<th class="num">Recipients</th><th>Largest recipient</th>` : ""}</tr></thead><tbody>${
+    rowsT.map(([st, e]) => { const top = mapMode === "rec" ? e.recs.slice().sort((x, y) => y[1] - x[1])[0] : null;
+      return `<tr><td>${esc(STATE_NAMES[st] || st)}</td><td class="num">${money(e.v)}</td>${mapMode === "rec" ? `<td class="num">${e.recs.filter((x) => x[1] > 0).length}</td><td>${top ? esc(titleCase(aw.recipients[top[0]][0])) : ""}</td>` : ""}</tr>`; }).join("")}</tbody></table>`;
+  // detail list for a clicked state
+  const det = $("#map-detail");
+  const e = mapSel && by.get(mapSel);
+  if (!e || mapMode !== "rec") { det.hidden = true; det.innerHTML = ""; return; }
+  const recs = e.recs.slice().sort((x, y) => y[1] - x[1]);
+  det.hidden = false;
+  det.innerHTML = `<div class="detail-head"><div><h3>Recipients based in ${esc(STATE_NAMES[mapSel])} <span class="muted">(${recs.length})</span></h3><div class="sub">FY${state.fy}${state.money ? " · " + esc(moneyLabel(state.money)) : ""} · ${money(e.v)}</div></div><button type="button" class="btn" id="map-close">Close</button></div>
+    <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Recipient</th><th>Type</th><th class="num">Net obligations</th><th>Look up</th></tr></thead><tbody>${
+    recs.map(([ri, v]) => { const r = aw.recipients[ri], info = r[5] && (DATA.recipient_info || {})[r[5]];
+      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td><td class="num">${money(v)}</td><td>${info ? `<a href="${esc(usaRecipient(r[5]))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Profile</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+  $("#map-close").onclick = () => { mapSel = null; renderMap(); };
+}
+
+// ---------- concentration across recipients ----------
+function concYear(aw) {
+  const tot = recTotalsFor(aw), named = [], types = new Map();
+  let nn = 0;
+  aw.recipients.forEach((r, ri) => {
+    const v = tot[ri]; if (!v) return;
+    types.set(r[2], (types.get(r[2]) || 0) + v);
+    if (r[2] === "not_named") nn += v; else if (v > 0) named.push([v, ri]);
+  });
+  named.sort((x, y) => y[0] - x[0]);
+  const largest = named[0] ? { name: aw.recipients[named[0][1]][0], v: named[0][0] } : null;
+  const list = concExclude ? named.slice(1) : named;
+  const vals = list.map((x) => x[0]), T = vals.reduce((s, v) => s + v, 0);
+  const sum = (a, b) => vals.slice(a, b).reduce((s, v) => s + v, 0);
+  const top10 = sum(0, 10), next40 = sum(10, 50), rest = sum(50);
+  const med = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
+  if (concExclude && largest) types.set(aw.recipients[named[0][1]][2], types.get(aw.recipients[named[0][1]][2]) - largest.v);
+  return { fy: aw.fiscal_year, n: vals.length, T, top10, next40, rest, nn: Math.max(0, nn), med, vals, largest, types,
+    avgTop: Math.min(10, vals.length) ? top10 / Math.min(10, vals.length) : 0, avgRest: vals.length > 10 ? (next40 + rest) / (vals.length - 10) : 0 };
+}
+const SIZE_SEGS = [["top10", "Top 10 recipients", "#1757ac"], ["next40", "Next 40", "#519ced"], ["rest", "All other named recipients", "#a7cdf7"], ["nn", "Recipient not named", "hatch"]];
+
+function renderConc() {
+  const years = DATA.years.map((y) => y.fiscal_year);
+  $("#conc-sub").textContent = `Net obligations on USAID awards, by fiscal year${state.money ? ", " + moneyLabel(state.money) + " only" : ""}. All years are shown so they can be compared; the selected year is highlighted. Click a year's bar to select it.`;
+  $("#conc-ex").checked = concExclude;
+  $("#conc-ex").onchange = (e) => { concExclude = e.target.checked; renderConc(); };
+  for (const id of ["#conc-bars", "#conc-curve", "#conc-types"]) $(id).innerHTML = "";
+  if (scopeGate("conc")) {
+    setNote("#conc-fnote", `This view covers USAID's own award reports. <button type="button" class="link-btn" id="conc-usaid">Show USAID</button> or clear the agency filter.`);
+    $("#conc-usaid").onclick = () => setFilter({ agency: "USAID" });
+    $("#conc-table").innerHTML = ""; return;
+  }
+  const missing = years.filter((fy) => AWARD_INDEX[String(fy)] && !AWARDS[fy]);
+  setNote("#conc-fnote", (state.money ? `Showing <b>${esc(moneyLabel(state.money))}</b> only.` + moneyCheckNote(state.fy) + " " : "") + (concExclude ? "The largest recipient of each year is left out of the size groups, the table and the curve. " : "") + (missing.length ? "Loading award data…" : ""));
+  if (missing.length) { Promise.all(missing.map(loadAwards)).then(() => { if (years.every((fy) => !AWARD_INDEX[String(fy)] || AWARDS[fy])) renderConc(); }); return; }
+  const Y = years.filter((fy) => AWARDS[fy]).map((fy) => concYear(AWARDS[fy]));
+  if (!Y.length) return;
+
+  // 1) dollars by size group, one bar per year
+  {
+    const svg = $("#conc-bars"), W = Math.max(620, svg.parentElement.clientWidth), rowH = 30, m = { l: 62, r: 80, t: 6, b: 24 };
+    const H = m.t + m.b + Y.length * rowH;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
+    const hatch = hatchDef(svg, "conc-hatch");
+    const raw = Math.max(...Y.map((d) => d.T + d.nn)) || 1;
+    const p10 = Math.pow(10, Math.floor(Math.log10(raw / 4))), step = [1, 2, 2.5, 5, 10].map((f) => f * p10).find((st) => st * 4 >= raw);
+    const max = step * 4, x = (v) => m.l + (v / max) * (W - m.l - m.r);
+    for (let i = 0; i <= 4; i++) { const v = step * i; el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, stroke: css(i ? "--grid" : "--axis") }, svg); const t = el("text", { x: x(v), y: H - 6, "text-anchor": "middle", class: "muted" }, svg); t.textContent = money(v); }
+    Y.forEach((d, i) => {
+      const y = m.t + i * rowH + 4, h = rowH - 10, sel = d.fy === state.fy;
+      const lab = el("text", { x: m.l - 8, y: y + h / 2, "text-anchor": "end", "dominant-baseline": "middle", class: sel ? "" : "muted", "font-weight": sel ? 600 : 400 }, svg); lab.textContent = "FY" + d.fy;
+      let x0 = m.l;
+      for (const [k, , c] of SIZE_SEGS) { const w = (d[k] / max) * (W - m.l - m.r); if (w > 0) el("rect", { x: x0, y, width: Math.max(0, w - 1), height: h, fill: c === "hatch" ? hatch : c, stroke: c === "hatch" ? css("--neutral") : "none" }, svg); x0 += w; }
+      const tt = el("text", { x: x0 + 6, y: y + h / 2, "dominant-baseline": "middle", class: "muted" }, svg); tt.textContent = money(d.T + d.nn);
+      if (sel) el("rect", { x: m.l - 56, y: y - 3, width: W - m.l - m.r + 56 + 70, height: h + 6, fill: "none", stroke: css("--axis"), rx: 4 }, svg);
+      const hit = el("rect", { class: "rowhit", x: 0, y: y - 4, width: W, height: rowH, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", (ev) => showTip(`<b>FY${d.fy}</b>${SIZE_SEGS.map(([k, l]) => row(l, money(d[k]) + (d.T + d.nn ? ` (${pct(d[k] / (d.T + d.nn))})` : ""))).join("")}${row("Named recipients", d.n.toLocaleString())}${concExclude && d.largest ? `<div class="note">Left out: ${esc(titleCase(d.largest.name))} (${money(d.largest.v)})</div>` : ""}<div class="note">Click to select FY${d.fy}.</div>`, ev));
+      hit.addEventListener("mouseleave", hideTip);
+      hit.addEventListener("click", () => { hideTip(); setFilter({ fy: d.fy }); });
+    });
+    $("#conc-legend").innerHTML = SIZE_SEGS.map(([, l, c]) => `<span><i class="sw${c === "hatch" ? " hatch" : ""}" ${c === "hatch" ? "" : `style="background:${c}"`}></i>${l}</span>`).join("");
+  }
+  // 2) the numbers behind it
+  $("#conc-table").innerHTML = `<table><thead><tr><th>Year</th><th class="num">Named recipients</th><th class="num">Their total</th><th class="num">Top 10 share</th><th class="num">Average, top 10</th><th class="num">Average, all others</th><th class="num">Median recipient</th><th>Largest recipient${concExclude ? " (left out)" : ""}</th></tr></thead><tbody>${
+    Y.map((d) => `<tr${d.fy === state.fy ? ' style="font-weight:600"' : ""}><td>FY${d.fy}</td><td class="num">${d.n.toLocaleString()}</td><td class="num">${money(d.T)}</td><td class="num">${d.T ? pct(d.top10 / d.T) : ""}</td><td class="num">${money(d.avgTop)}</td><td class="num">${money(d.avgRest)}</td><td class="num">${money(d.med)}</td><td>${d.largest ? `${esc(titleCase(d.largest.name))} <span class="muted">${money(d.largest.v)}</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
+
+  // 3) cumulative share by rank (log scale)
+  {
+    const svg = $("#conc-curve"), W = Math.max(420, svg.parentElement.clientWidth), H = 280, m = { l: 44, r: 44, t: 10, b: 34 };
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
+    const N = Math.max(10, ...Y.map((d) => d.n)), lx = (r) => m.l + (Math.log10(r) / Math.log10(N)) * (W - m.l - m.r), y = (f) => H - m.b - f * (H - m.t - m.b);
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) { el("line", { x1: m.l, x2: W - m.r, y1: y(f), y2: y(f), stroke: css(f ? "--grid" : "--axis") }, svg); const t = el("text", { x: m.l - 6, y: y(f), "text-anchor": "end", "dominant-baseline": "middle", class: "muted" }, svg); t.textContent = pct(f); }
+    for (let r = 1; r <= N; r *= 10) { el("line", { x1: lx(r), x2: lx(r), y1: m.t, y2: H - m.b, stroke: css("--grid") }, svg); const t = el("text", { x: lx(r), y: H - m.b + 16, "text-anchor": "middle", class: "muted" }, svg); t.textContent = "Top " + r.toLocaleString(); }
+    const cum = Y.map((d) => { let c = 0; return d.vals.map((v) => (c += v) / (d.T || 1)); });
+    const order = Y.map((d, i) => i).sort((a, b) => (Y[a].fy === state.fy) - (Y[b].fy === state.fy));
+    for (const i of order) {
+      const d = Y[i], sel = d.fy === state.fy, c = cum[i]; if (!c.length) continue;
+      el("path", { d: c.map((f, j) => `${j ? "L" : "M"}${lx(j + 1).toFixed(1)},${y(f).toFixed(1)}`).join(""), fill: "none", stroke: css(sel ? "--s1" : "--neutral-2"), "stroke-width": sel ? 2.5 : 1.6 }, svg);
+    }
+    $("#curve-legend").innerHTML = `<span><i class="sw" style="background:var(--s1)"></i>FY${state.fy} (selected)</span><span><i class="sw" style="background:var(--neutral-2)"></i>Other years</span>`;
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), visibility: "hidden" }, svg);
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", (ev) => {
+      const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width);
+      const rank = Math.max(1, Math.min(N, Math.round(Math.pow(10, ((px - m.l) / (W - m.l - m.r)) * Math.log10(N)))));
+      cross.setAttribute("x1", lx(rank)); cross.setAttribute("x2", lx(rank)); cross.setAttribute("visibility", "visible");
+      let h = `<b>Top ${rank.toLocaleString()} recipient${rank > 1 ? "s" : ""}</b><div class="note">Share of named recipients' money</div>`;
+      Y.slice().sort((a, b) => b.fy - a.fy).forEach((d) => { const c = cum[Y.indexOf(d)]; h += row("FY" + d.fy, c.length ? pct(c[Math.min(rank, c.length) - 1]) + (rank > c.length ? " (all)" : "") : "—", d.fy === state.fy ? "hl" : ""); });
+      showTip(h, ev);
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  }
+  // 4) money by recipient type, share of each year
+  {
+    const svg = $("#conc-types"), W = Math.max(420, svg.parentElement.clientWidth), rowH = 30, m = { l: 62, r: 12, t: 6, b: 24 };
+    const H = m.t + m.b + Y.length * rowH;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
+    const hatch = hatchDef(svg, "type-hatch"), x = (f) => m.l + f * (W - m.l - m.r);
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) { el("line", { x1: x(f), x2: x(f), y1: m.t, y2: H - m.b, stroke: css(f ? "--grid" : "--axis") }, svg); const t = el("text", { x: x(f), y: H - 6, "text-anchor": "middle", class: "muted" }, svg); t.textContent = pct(f); }
+    Y.forEach((d, i) => {
+      const y = m.t + i * rowH + 4, h = rowH - 10, sel = d.fy === state.fy;
+      const lab = el("text", { x: m.l - 8, y: y + h / 2, "text-anchor": "end", "dominant-baseline": "middle", class: sel ? "" : "muted", "font-weight": sel ? 600 : 400 }, svg); lab.textContent = "FY" + d.fy;
+      const parts = TYPE_ORDER.map(([k, l, c]) => [k, l, c, Math.max(0, d.types.get(k) || 0)]), T = parts.reduce((s, p) => s + p[3], 0) || 1;
+      let f0 = 0;
+      for (const [k, l, c, v] of parts) {
+        const f = v / T; if (f <= 0) continue;
+        const r = el("rect", { x: x(f0), y, width: Math.max(0, x(f0 + f) - x(f0) - 1), height: h, fill: c === "hatch" ? hatch : css(c), stroke: c === "hatch" ? css("--neutral") : "none" }, svg);
+        r.addEventListener("mousemove", (ev) => showTip(`<b>FY${d.fy} · ${esc(l)}</b>${row("Net obligations", money(v))}${row("Share of the year", pct(f))}`, ev));
+        r.addEventListener("mouseleave", hideTip);
+        f0 += f;
+      }
+    });
+    $("#type-legend").innerHTML = TYPE_ORDER.map(([, l, c]) => `<span><i class="sw${c === "hatch" ? " hatch" : ""}" ${c === "hatch" ? "" : `style="background:var(${c})"`}></i>${l}</span>`).join("");
+  }
+  $("#conc-note").innerHTML = `From USAID's award-level account reports (File C): each recipient's net obligations from USAID accounts during the year. “Not named” covers placeholder names such as Miscellaneous Foreign Awardees, which may stand for many recipients, so they are kept out of the ranking. Recipient types follow each recipient's USAspending business types: tax-exempt organizations are counted as nonprofits, others as companies; international organizations, universities and governments are their own groups.`;
 }
 
 // ---------- is the money moving? ----------
@@ -862,14 +1395,19 @@ function localControls() {
 
 function render() {
   const year = DATA.years.find((y) => y.fiscal_year === state.fy);
+  // award-level data for the selected year: draw now, and again once it has arrived
+  if (AWARD_INDEX[String(state.fy)] && !AWARD_LOADS[state.fy]) loadAwards(state.fy).then(() => render());
   renderRiver();
   renderFlow(year);
+  renderMap();
+  renderConc();
   renderMovement(year);
   renderPace();
 }
 
-Promise.all([fetch("data/flows.json").then((r) => r.json()), fetch("data/vintages.json").then((r) => r.json())]).then(([d, v]) => {
-  DATA = d; VINT = v;
+Promise.all([fetch("data/flows.json").then((r) => r.json()), fetch("data/vintages.json").then((r) => r.json()),
+  fetch("data/awards-index.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]).then(([d, v, ai]) => {
+  DATA = d; VINT = v; AWARD_INDEX = ai || {};
   initMoneyKeys();
   const complete = d.years.filter((y) => y.accounts.length);
   state.fy = complete[complete.length - 1].fiscal_year;

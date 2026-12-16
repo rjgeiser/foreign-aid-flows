@@ -5,9 +5,11 @@ Steps
   1. build_data.py              -> flows.json     (USAspending API)
   2. fetch_account_balances.py  -> File A CSVs    (USAspending bulk downloads)
   3. build_vintages.py          -> vintages.json
+  3b. fetch_award_financial.py + build_award_data.py -> awards-FY.json (USAID File C)
   4. sanity checks (stop without publishing if anything looks wrong)
-  5. publish: copy into site/data/, and if PUBLISH_REPO is set, commit the two
-     JSON files to that GitHub repository through the GitHub API (no git needed)
+  5. publish: copy into site/data/, and if PUBLISH_REPO is set, commit the JSON
+     files (flows, vintages, and per-year recipient and award files) to that
+     GitHub repository in a single commit through the GitHub API (no git needed)
 
 Environment variables (all optional except where publishing):
   WORK_DIR        scratch space for caches and downloads (default: /tmp/foreign-aid-flows)
@@ -24,6 +26,7 @@ Usage:
 """
 import base64
 import datetime
+import hashlib
 import json
 import os
 import subprocess
@@ -62,7 +65,7 @@ def check(cond, msg):
         raise CheckFailed(msg)
 
 
-def sanity_checks(flows, vint, previous):
+def sanity_checks(flows, vint, previous, details=None, awards=None):
     years = [y["fiscal_year"] for y in flows["years"]]
     check(years and years[-1] == LAST_FY, f"flow data should end at FY{LAST_FY}, ends at {years[-1:]}")
     for y in flows["years"]:
@@ -77,6 +80,27 @@ def sanity_checks(flows, vint, previous):
                 gap = abs((b.get("obligated") or 0) + (b.get("unobligated") or 0) - b["budget_authority"])
                 check(gap < 1e6, f"FY{y['fiscal_year']} {a['number']}: resources != obligated + unobligated")
     check(flows.get("recipient_info"), "no recipient profile data")
+    # every followed account's full recipient list must add up to what the chart draws
+    for y in flows["years"]:
+        fy = str(y["fiscal_year"])
+        d = (details or {}).get(fy)
+        check(d, f"FY{fy}: recipient detail file missing")
+        for a in y["accounts"]:
+            if not a.get("drill") or a.get("recipients_unavailable"):
+                continue
+            rows = (d["accounts"].get(a["number"]) or {}).get("recipients")
+            check(rows is not None, f"FY{fy} {a['number']}: no recipient list")
+            total = sum(r[1] for r in rows)
+            check(abs(total - (a.get("linked_net") or 0)) < 1e3, f"FY{fy} {a['number']}: recipient list doesn't add up")
+            check("" in d["accounts"][a["number"]]["search"], f"FY{fy} {a['number']}: no award-search link")
+    # File C (USAID award financial) should agree with the API's award-linked totals
+    for y in flows["years"]:
+        fy = str(y["fiscal_year"])
+        aw = (awards or {}).get(fy)
+        check(aw, f"FY{fy}: award file (File C) missing")
+        api = sum(a.get("linked_net") or 0 for a in y["accounts"] if a["number"].startswith("072-") and a.get("drill"))
+        fc = sum(v for _, ai, _, v in aw["flows"] if aw["accounts"][ai].startswith("072-"))
+        check(abs(fc - api) <= 0.08 * max(abs(api), 1), f"FY{fy}: File C award obligations {fc:,.0f} vs API {api:,.0f}")
     check(len(vint["scopes"]) >= 5, f"only {len(vint['scopes'])} agency scopes in account balances")
 
     # year-end File A obligations should match the API's account totals
@@ -128,23 +152,37 @@ def fetch_previous(repo, branch, path, token):
         return json.load(r)
 
 
-def publish_file(repo, branch, path, name, data, token, message):
-    url = f"https://api.github.com/repos/{repo}/contents/{path}/{name}"
-    sha = None
+def publish_all(repo, branch, path, files, token, message):
+    """Commit every changed file in one commit (Git Data API), so the site rebuilds once
+    and never serves a page whose data files are from different runs."""
+    api = f"https://api.github.com/repos/{repo}"
     try:
-        cur = gh("GET", url + f"?ref={branch}", token)
-        sha = cur["sha"]
-        if cur.get("content") and base64.b64decode(cur["content"]) == data:
-            log(f"{name}: unchanged, not committed")
-            return
+        listing = gh("GET", f"{api}/contents/{path}?ref={branch}", token)
+        current = {f["name"]: f["sha"] for f in listing if f.get("type") == "file"}
     except urllib.error.HTTPError as e:
         if e.code != 404:
             raise
-    body = {"message": message, "branch": branch, "content": base64.b64encode(data).decode()}
-    if sha:
-        body["sha"] = sha
-    gh("PUT", url, token, body)
-    log(f"{name}: committed to {repo}@{branch}:{path}/")
+        current = {}
+    entries = []
+    for name, data in files:
+        blob_sha = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+        if current.get(name) == blob_sha:
+            log(f"{name}: unchanged")
+            continue
+        blob = gh("POST", f"{api}/git/blobs", token, {"content": base64.b64encode(data).decode(), "encoding": "base64"})
+        entries.append({"path": f"{path}/{name}", "mode": "100644", "type": "blob", "sha": blob["sha"]})
+        log(f"{name}: changed")
+    if not entries:
+        log("nothing changed; no commit")
+        return
+    head = gh("GET", f"{api}/git/ref/heads/{branch}", token)["object"]["sha"]
+    base_tree = gh("GET", f"{api}/git/commits/{head}", token)["tree"]["sha"]
+    tree = gh("POST", f"{api}/git/trees", token, {"base_tree": base_tree, "tree": entries})
+    commit = gh("POST", f"{api}/git/commits", token, {"message": message, "tree": tree["sha"], "parents": [head]})
+    gh("PATCH", f"{api}/git/refs/heads/{branch}", token, {"sha": commit["sha"]})
+    log(f"committed {len(entries)} file(s) to {repo}@{branch}:{path}/ as {commit['sha'][:7]}")
+
+
 
 
 def main():
@@ -156,11 +194,26 @@ def main():
     run("fetch_account_balances.py", "--zips", os.path.join(WORK, "filea-zips"),
         "--csv", os.path.join(WORK, "filea-csv"), "--last-fy", str(LAST_FY), "--refresh-recent", os.environ.get("REFRESH_RECENT", "2"))
     run("build_vintages.py", "--csv-dir", os.path.join(WORK, "filea-csv"), "--out", vint_out)
+    run("fetch_award_financial.py", "--zips", os.path.join(WORK, "filec-zips"), "--last-fy", str(LAST_FY),
+        "--refresh-recent", os.environ.get("REFRESH_RECENT", "2"))
+    run("build_award_data.py", "--zips", os.path.join(WORK, "filec-zips"), "--flows", flows_out, "--out-dir", OUT_DIR)
 
     with open(flows_out) as f:
         flows = json.load(f)
     with open(vint_out) as f:
         vint = json.load(f)
+    detail_names = sorted(set((flows.get("detail_files") or {}).values()))
+    details = {}
+    for fy, name in (flows.get("detail_files") or {}).items():
+        with open(os.path.join(OUT_DIR, name)) as f:
+            details[fy] = json.load(f)
+    with open(os.path.join(OUT_DIR, "awards-index.json")) as f:
+        award_index = json.load(f)
+    awards = {}
+    for fy, name in award_index.items():
+        with open(os.path.join(OUT_DIR, name)) as f:
+            awards[fy] = json.load(f)
+    detail_names += sorted(award_index.values()) + ["awards-index.json"]
 
     repo = os.environ.get("PUBLISH_REPO")
     branch = os.environ.get("PUBLISH_BRANCH", "main")
@@ -177,21 +230,24 @@ def main():
                 previous = json.load(f)
 
     try:
-        sanity_checks(flows, vint, previous)
+        sanity_checks(flows, vint, previous, details, awards)
     except CheckFailed as e:
         log(f"CHECK FAILED, nothing published: {e}")
         sys.exit(2)
     log("Checks passed")
 
     os.makedirs(SITE_DATA, exist_ok=True)
-    for src, name in ((flows_out, "flows.json"), (vint_out, "vintages.json")):
+    files = [(os.path.join(OUT_DIR, n), n) for n in detail_names] + [(vint_out, "vintages.json"), (flows_out, "flows.json")]
+    blobs = []
+    for src, name in files:
         with open(src, "rb") as f:
             data = f.read()
         with open(os.path.join(SITE_DATA, name), "wb") as f:
             f.write(data)
-        if repo:
-            publish_file(repo, branch, path, name, data, token,
-                         f"Spending data refresh {datetime.date.today().isoformat()} (through FY{LAST_FY})")
+        blobs.append((name, data))
+    if repo:
+        publish_all(repo, branch, path, blobs, token,
+                    f"Spending data refresh {datetime.date.today().isoformat()} (through FY{LAST_FY})")
     log("Done")
 
 
