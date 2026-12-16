@@ -17,6 +17,10 @@ reporting date: unobligated balance split into unexpired and expired accounts,
 plus budgetary resources and obligations to date. Year-end extras: inferred
 cancellations (expired accounts in their fifth expired year).
 
+Scopes: "all", plus one per owning agency (the agency that manages the account,
+which is how the flow chart groups accounts). Also year-end balances per
+federal account and appropriation year, for filtering the movement table.
+
 Usage:
     python3 -I build_vintages.py --csv-dir DIR --out ../site/data/vintages.json
 """
@@ -31,8 +35,11 @@ import time
 SUBFUNCTION = "International development and humanitarian assistance"
 ESF = "072-1037"
 OLDEST = 2016
-SCOPES = {"all": lambda r: True, "usaid": lambda r: r["agency_identifier_code"] == "072"}
-FIELDS = ("open", "expired", "tbr", "obligated", "outlays", "appropriated", "cancelled", "rows")
+FIRST_ACCOUNT_FY = 2022  # year-end account detail for the flow chart's years
+# values[i] for each vintage and reporting point, in this order (whole dollars)
+FIELDS = ("open", "expired", "tbr", "obligated", "cancelled", "rows")
+# per account and appropriation year at each year end, in this order
+ACCOUNT_FIELDS = ("tbr", "obligated", "unobligated", "outlays")
 
 
 def num(x):
@@ -84,8 +91,13 @@ def main():
 
     out = {"generated": time.strftime("%Y-%m-%d"),
            "source": "USAspending.gov File A account balances by reporting period (Treasury account level)",
-           "points": [{"fy": fy, "m": m} for fy, m in keys], "scopes": {}}
-    for scope, keep in SCOPES.items():
+           "fields": list(FIELDS), "account_fields": list(ACCOUNT_FIELDS),
+           "points": [{"fy": fy, "m": m} for fy, m in keys], "scopes": {}, "accounts": {}}
+    owners = sorted({r["owning_agency_name"] for rows in snapshots.values() for r in rows})
+    scopes = {"all": lambda r: True}
+    for name in owners:
+        scopes[name] = (lambda n: lambda r: r["owning_agency_name"] == n)(name)
+    for scope, keep in scopes.items():
         series = {}
         for i, (fy, month) in enumerate(keys):
             for r in snapshots[(fy, month)]:
@@ -106,8 +118,6 @@ def main():
                 m["expired" if expired else "open"] += unob
                 m["tbr"] += num(r["total_budgetary_resources"])
                 m["obligated"] += num(r["obligations_incurred"])
-                m["outlays"] += num(r["gross_outlay_amount"])
-                m["appropriated"] += num(r["budget_authority_appropriated_amount"])
                 m["rows"] += 1
                 if closing:
                     m["cancelled"] += unob
@@ -116,9 +126,25 @@ def main():
             label = ("No-year money" if v == "X" else
                      f"FY{OLDEST - 1} & older money" if v == "old" else f"FY{v} money")
             vint.append({"key": v, "label": label,
-                         "values": [None if a is None else {k: round(x, 2) for k, x in a.items()} for a in arr]})
+                         "values": [None if a is None else [round(a[k]) for k in FIELDS] for a in arr]})
         vint.sort(key=lambda s: (s["key"] != "X", s["key"] == "old", s["key"]))
         out["scopes"][scope] = vint
+
+    # year-end balances per federal account and appropriation year (absolute year, no grouping)
+    for fy, month in keys:
+        if month != 12 or fy < FIRST_ACCOUNT_FY:
+            continue
+        accts = out["accounts"].setdefault(str(fy), {})
+        for r in snapshots[(fy, month)]:
+            b = r["beginning_period_of_availability"]
+            v = "X" if r["availability_type_code"] == "X" or not b else str(int(b))
+            cell = accts.setdefault(r["federal_account_symbol"], {}).setdefault(v, [0.0] * len(ACCOUNT_FIELDS))
+            for j, col in enumerate(("total_budgetary_resources", "obligations_incurred",
+                                     "unobligated_balance", "gross_outlay_amount")):
+                cell[j] += num(r[col])
+        for a in accts.values():
+            for v in a:
+                a[v] = [round(x) for x in a[v]]
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:
         json.dump(cents(out), f, separators=(",", ":"))

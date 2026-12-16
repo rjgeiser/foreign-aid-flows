@@ -77,6 +77,7 @@ def sanity_checks(flows, vint, previous):
                 gap = abs((b.get("obligated") or 0) + (b.get("unobligated") or 0) - b["budget_authority"])
                 check(gap < 1e6, f"FY{y['fiscal_year']} {a['number']}: resources != obligated + unobligated")
     check(flows.get("recipient_info"), "no recipient profile data")
+    check(len(vint["scopes"]) >= 5, f"only {len(vint['scopes'])} agency scopes in account balances")
 
     # year-end File A obligations should match the API's account totals
     pts = vint["points"]
@@ -85,7 +86,8 @@ def sanity_checks(flows, vint, previous):
         idx = [i for i, p in enumerate(pts) if p["fy"] == fy and p["m"] == 12]
         check(idx, f"no year-end account-balance data for FY{fy}")
         i = idx[0]
-        file_a = sum((v["values"][i] or {}).get("obligated", 0) for v in vint["scopes"]["all"])
+        oi = vint["fields"].index("obligated")
+        file_a = sum((v["values"][i] or [0] * len(vint["fields"]))[oi] for v in vint["scopes"]["all"])
         api = sum((a.get("balances") or {}).get("obligated") or 0 for a in y["accounts"])
         check(abs(file_a - api) <= 0.02 * max(api, 1), f"FY{fy}: File A obligations {file_a:,.0f} vs API {api:,.0f}")
 

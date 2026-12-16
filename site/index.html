@@ -27,20 +27,44 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink);
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-header, main, footer { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
-header { padding-top: 28px; }
+header, main, footer { max-width: 1440px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 28px; padding-bottom: 6px; }
 h1 { font-size: 22px; margin: 0 0 4px; }
 h2 { font-size: 17px; margin: 0 0 4px; }
 .sub { color: var(--ink-2); margin: 0; }
 .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px;
   padding: 18px 18px 14px; margin: 18px 0; }
-.controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 16px 0 0; }
-.seg { display: inline-flex; border: 1px solid var(--ring); border-radius: 8px; overflow: hidden; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 12px 0 0; }
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--ring); border-radius: 8px; overflow: hidden; vertical-align: middle; }
 .seg button { border: 0; background: transparent; color: var(--ink); padding: 6px 12px;
   font: inherit; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--ring); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
-.ctl-label { color: var(--ink-2); font-size: 13px; margin-right: 4px; }
+.ctl-label { color: var(--ink-2); font-size: 13px; margin-right: 6px; }
+
+/* sticky filter bar */
+.fbar { position: sticky; top: 0; z-index: 8; background: var(--page);
+  border-bottom: 1px solid var(--ring); box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+.fbar-in { max-width: 1440px; margin: 0 auto; padding: 8px 20px; }
+.fctl { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.fbar select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--ring);
+  border-radius: 8px; padding: 5px 8px; max-width: 100%; }
+.fbar select.on { border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1); }
+.btn { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--ring);
+  border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.btn:hover { border-color: var(--axis); }
+.fbar .spacer { flex: 1; }
+.fsum { display: none; align-items: center; gap: 10px; }
+.fsum .txt { flex: 1; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .fsum { display: flex; }
+  .fctl { display: none; padding-top: 8px; }
+  .fbar.open .fctl { display: flex; }
+}
+.fnote { display: none; margin: 8px 0 0; padding: 6px 10px; font-size: 13px; color: var(--ink);
+  border-left: 3px solid var(--s1); background: color-mix(in srgb, var(--unob) 45%, transparent); border-radius: 0 6px 6px 0; }
+.fnote.on { display: block; }
+
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 14px; }
 .stat { border: 1px solid var(--ring); border-radius: 8px; padding: 10px 12px; }
 .stat .k { color: var(--ink-2); font-size: 12px; }
@@ -48,22 +72,33 @@ h2 { font-size: 17px; margin: 0 0 4px; }
 .stat .n { color: var(--ink-2); font-size: 12px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 4px; font-size: 13px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend button { display: inline-flex; align-items: center; gap: 6px; font: inherit; color: inherit; background: none;
+  border: 1px solid transparent; border-radius: 6px; padding: 1px 5px; cursor: pointer; }
+.legend button:hover { border-color: var(--ring); }
+.legend button[aria-pressed="true"] { border-color: var(--s1); color: var(--ink); font-weight: 600; }
+.legend button.faded { opacity: .45; }
 .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 .sw.hatch { background: repeating-linear-gradient(45deg, var(--neutral) 0 2px, transparent 2px 5px);
   border: 1px solid var(--neutral); }
 #sankey-wrap { position: relative; overflow-x: auto; }
 svg text { fill: var(--ink); font-size: 12px; }
 svg .muted { fill: var(--ink-2); }
+svg .rec-label { font-size: 11.5px; }
+svg .axis-fy { cursor: pointer; }
+svg .axis-fy:hover { text-decoration: underline; }
 .link { fill: none; stroke-opacity: var(--link-op); transition: stroke-opacity .12s; }
 .link.dim { stroke-opacity: 0.06; }
 .link.hi { stroke-opacity: 0.7; }
 .node rect { shape-rendering: crispEdges; }
 .node.dim { opacity: 0.25; }
-#tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--ink);
+.node.sel rect { stroke: var(--ink); stroke-width: 2; }
+.empty { color: var(--ink-2); padding: 30px 0; text-align: center; }
+#tip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink);
   border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 12.5px;
   box-shadow: 0 4px 16px rgba(0,0,0,.15); max-width: 340px; display: none; }
 #tip b { font-weight: 600; }
 #tip .row { display: flex; justify-content: space-between; gap: 14px; }
+#tip .row.hl { font-weight: 600; }
 #tip .row span:last-child { font-variant-numeric: tabular-nums; }
 #tip .note { color: var(--ink-2); margin-top: 4px; }
 .note-box { color: var(--ink-2); font-size: 13px; margin-top: 8px; }
@@ -76,31 +111,41 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s1); border-right: 2px solid var(--surface); }
 button.link-btn { background: none; border: 0; color: var(--s1); font: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
 details summary { cursor: pointer; color: var(--ink-2); }
-.pace-legend span { cursor: default; }
 footer { color: var(--ink-2); font-size: 12.5px; padding-bottom: 40px; }
 footer li { margin: 3px 0; }
 .err { color: #dc3c3d; }
-  svg#river, svg#pace { max-width: 100%; height: auto; }
-  #flow-table, #move-table, #river-table { overflow-x: auto; max-width: 100%; }
-  .seg { flex-wrap: wrap; max-width: 100%; }
+svg#river, svg#pace { max-width: 100%; height: auto; display: block; }
+#flow-table, #move-table, #river-table { overflow-x: auto; max-width: 100%; }
 </style>
 </head>
 <body>
 <header>
   <h1>Foreign assistance spending flows <small style="font-weight:400;color:var(--ink-2)">— prototype</small></h1>
-  <p class="sub">Where obligations in budget subfunction 151 (international development &amp; humanitarian assistance), plus the Economic Support Fund, went: agency → account → recipient. Source: USAspending.gov.</p>
-  <div class="controls">
-    <span><span class="ctl-label">Fiscal year</span><span class="seg" id="years"></span></span>
-    <span><span class="ctl-label">Recipients shown</span><span class="seg" id="topn"></span></span>
-    <span><span class="ctl-label">Left column</span><span class="seg" id="leftmode"></span></span>
-  </div>
+  <p class="sub">Where money in budget subfunction 151 (international development &amp; humanitarian assistance), plus the Economic Support Fund, sits and where it was committed: appropriation year → agency → account → recipient. Source: USAspending.gov.</p>
 </header>
+
+<div class="fbar" id="fbar">
+  <div class="fbar-in">
+    <div class="fsum">
+      <span class="txt" id="f-summary"></span>
+      <button type="button" class="btn" id="f-toggle" aria-expanded="false" aria-controls="f-controls">Filters</button>
+    </div>
+    <div class="fctl" id="f-controls">
+      <span><span class="ctl-label">Fiscal year</span><span class="seg" id="f-years" role="group" aria-label="Fiscal year"></span></span>
+      <label><span class="ctl-label">Agency</span><select id="f-agency"></select></label>
+      <label><span class="ctl-label">Appropriation year</span><select id="f-money"></select></label>
+      <button type="button" class="btn" id="f-clear" hidden>Clear filters</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="f-copy" title="Copy a link to exactly this view">Copy link</button>
+    </div>
+  </div>
+</div>
 
 <main>
   <section class="card" aria-labelledby="river-h">
     <h2 id="river-h">The river: unspent money by appropriation year</h2>
-    <p class="sub">Each band is one appropriation year's money (plus no-year money) not yet obligated, at each date agencies reported. A band grows when money is actually recorded, whether under a continuing resolution, a full-year appropriation or a supplemental, and shrinks as it is obligated. Hatched = expired (no new obligations allowed; kept 5 years, then cancelled back to the Treasury). Click a year to open it in the flow chart below.</p>
-    <div class="controls" style="margin-top:10px"><span><span class="ctl-label">Accounts</span><span class="seg" id="river-scope"></span></span></div>
+    <p class="sub">Each band is one appropriation year's money (plus no-year money) not yet obligated, at each date agencies reported. A band grows when money is actually recorded, whether under a continuing resolution, a full-year appropriation or a supplemental, and shrinks as it is obligated. Hatched = expired (no new obligations allowed; kept 5 years, then cancelled back to the Treasury). <b>Click a band</b> to filter every chart to that year's money; <b>click a year</b> on the axis to select that fiscal year.</p>
+    <p class="fnote" id="river-fnote"></p>
     <div class="legend" id="river-legend"></div>
     <div style="position:relative"><svg id="river" role="img" aria-labelledby="river-h"></svg></div>
     <p class="note-box" id="river-note"></p>
@@ -110,27 +155,34 @@ footer li { margin: 3px 0; }
   <section class="card" aria-labelledby="flow-h">
     <h2 id="flow-h">Where the money was committed</h2>
     <p class="sub" id="flow-sub"></p>
+    <p class="fnote" id="flow-fnote"></p>
     <div class="stats" id="flow-stats"></div>
+    <div class="controls">
+      <span><span class="ctl-label">Recipients shown</span><span class="seg" id="topn" role="group" aria-label="Recipients shown"></span></span>
+      <span><span class="ctl-label">Left column</span><span class="seg" id="leftmode" role="group" aria-label="Left column"></span></span>
+    </div>
     <div class="legend" id="legend"></div>
     <div id="sankey-wrap"><svg id="sankey" role="img" aria-labelledby="flow-h flow-sub"></svg></div>
     <div class="neg-list" id="neg-list"></div>
-    <p class="note-box">Flows are <b>obligations</b> (legal commitments) during the fiscal year, net of deobligations. Hover a band or box for detail. Recipient amounts come from File C (account-to-award links), so they show only the share of each award paid from that account. Accounts marked ◆ are named endpoints: the money is tracked to the institution, not beyond it.</p>
+    <p class="note-box">Flows are <b>obligations</b> (legal commitments) during the fiscal year, net of deobligations. Hover a band or box for detail; <b>click an agency</b> to filter every chart to it. Recipient amounts come from File C (account-to-award links), so they show only the share of each award paid from that account. Accounts marked ◆ are named endpoints: the money is tracked to the institution, not beyond it.</p>
     <details style="margin-top:8px"><summary>Show the flows as a table</summary><div id="flow-table" style="margin-top:8px"></div></details>
   </section>
 
   <section class="card" aria-labelledby="move-h">
     <h2 id="move-h">Is the money moving?</h2>
     <p class="sub">For each account: budgetary resources available in the year (new appropriations plus carryover and other resources), split into what was obligated and what was left unobligated at year end. Reasons are not inferred.</p>
+    <p class="fnote" id="move-fnote"></p>
     <div class="stats" id="move-stats"></div>
     <div class="legend"><span><i class="sw" style="background:var(--s1)"></i>Obligated</span><span><i class="sw" style="background:var(--unob);border:1px solid var(--ring)"></i>Unobligated at year end</span></div>
     <div id="move-table"></div>
   </section>
 
   <section class="card" aria-labelledby="pace-h">
-    <h2 id="pace-h">USAID obligation pace</h2>
-    <p class="sub">Cumulative obligations across all USAID accounts, by month of the fiscal year. Compare each year with the gray baseline years.</p>
-    <div class="legend pace-legend" id="pace-legend"></div>
-    <div style="position:relative"><svg id="pace" role="img" aria-labelledby="pace-h"></svg></div>
+    <h2 id="pace-h">Obligation pace</h2>
+    <p class="sub" id="pace-sub"></p>
+    <p class="fnote" id="pace-fnote"></p>
+    <div class="legend" id="pace-legend"></div>
+    <div style="position:relative"><svg id="pace" role="img" aria-labelledby="pace-h pace-sub"></svg></div>
   </section>
 </main>
 
@@ -138,11 +190,13 @@ footer li { margin: 3px 0; }
   <h2 style="font-size:14px;color:var(--ink)">Method and caveats</h2>
   <ul>
     <li><b>Scope:</b> all federal accounts USAspending classifies in subfunction 151, plus the Economic Support Fund (072-1037), which OMB classifies in 152 (security assistance) but which USAID largely administers.</li>
-    <li><b>Agency</b> is the agency that manages the account. Where part of an account is spent by another agency (allocation transfer, e.g. State spending part of ESF), the split appears in the account's tooltip.</li>
+    <li><b>Agency</b> is the agency that manages the account, in every chart. Where part of an account is spent by another agency (allocation transfer, e.g. State spending part of ESF), the split appears in the account's tooltip in the flow chart.</li>
+    <li><b>Filters</b> apply to every chart. The appropriation-year filter uses each Treasury account's first year of availability. Recipients aren't yet split by appropriation year, so with that filter on, the flow chart stops at accounts.</li>
     <li><b>Followed to recipients:</b> USAID accounts, ESF, Food for Peace Title II, Global Health Programs–State, International Organizations and Programs, Migration and Refugee Assistance, the Emergency Refugee and Migration Assistance fund, and International Humanitarian Assistance–State (new in FY2026). Other accounts (DFC, multilateral development bank contributions, INCLE, MCC, Peace Corps and others) are named endpoints.</li>
     <li><b>“Not linked to a recipient”</b> is the account's obligations minus the obligations linked to awards: payroll, rent, interagency payments, and awards that agencies did not link to an account.</li>
     <li><b>Undisclosed or aggregated recipients</b> (hatched) are USAspending's own groupings, such as recipients withheld for security or privacy.</li>
-    <li><b>Appropriation-year view:</b> the left column splits each account's obligations by the year its money was appropriated (first year of availability), from Treasury-account data. New obligations are shown gross; deobligations of older money appear as “Offset by deobligations” so the chart still adds up to net obligations.</li>
+    <li><b>Appropriation-year view:</b> the flow chart's left column can split each account's obligations by the year its money was appropriated. New obligations are shown gross; deobligations of older money appear as “Offset by deobligations” so the chart still adds up to net obligations.</li>
+    <li><b>Obligation pace</b> and the river come from account-balance reports (File A) at each reporting date; the flow chart uses USAspending's year-end account totals, and so does the movement table unless an appropriation year is selected (it then uses File A). Overall the two sources agree within about 2%, but a single agency or account can differ more: Food for Peace Title II in FY2023, for example, shows $1.3B less in File A. These differences are not yet reconciled.</li>
     <li><b>Negative amounts</b> (deobligations larger than new obligations) can't be drawn as flows. They are listed under the chart.</li>
     <li>Data through the period shown for each year. Recent months may be revised as agencies correct their reports.</li>
   </ul>
@@ -161,9 +215,10 @@ const AGENCY_GROUPS = [
   { key: "DFC", match: /Development Finance Corporation/, color: "--s5" },
 ];
 const OTHER_GROUP = { key: "Other agencies", color: "--neutral" };
-const DROP_BELOW = 25e6; // accounts below this are folded per agency
+const GROUP_KEYS = [...AGENCY_GROUPS.map((g) => g.key), OTHER_GROUP.key];
 
-let DATA, state = { fy: null, topn: 20, left: "scope" };
+let DATA, VINT;
+const state = { fy: null, agency: null, money: null, topn: 20, left: "scope" };
 const $ = (s) => document.querySelector(s);
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const money = (v) => {
@@ -175,6 +230,7 @@ const money = (v) => {
 };
 const pct = (v) => (v * 100).toFixed(0) + "%";
 const groupOf = (agencyName) => AGENCY_GROUPS.find((g) => g.match.test(agencyName || "")) || OTHER_GROUP;
+const groupByKey = (k) => AGENCY_GROUPS.find((g) => g.key === k) || OTHER_GROUP;
 const el = (tag, attrs = {}, parent) => {
   const e = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -187,12 +243,86 @@ const usaRecipient = (rid) => {
   return `https://www.usaspending.gov/recipient/${encodeURIComponent(rid)}-${(info && info.level) || "R"}/latest`;
 };
 const usaAccount = (num) => `https://www.usaspending.gov/federal_account/${encodeURIComponent(num)}`;
-const nodeUrl = (n) => n.kind === "rec" && n.rid && !n.undisclosed ? usaRecipient(n.rid) : n.acct ? usaAccount(n.acct.number) : null;
 const openExternal = (url) => { const w = window.open(url, "_blank", "noopener,noreferrer"); if (w) w.opener = null; };
 const titleCase = (s) => s.length > 3 && s === s.toUpperCase()
   ? s.toLowerCase().split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
       .replace(/\b(Llc|Inc|Usa|Un|Ngo|Fhi|Ibrd)\b/g, (m) => m.toUpperCase())
   : s;
+const clip = (s, n) => (s.length > n ? s.slice(0, Math.max(1, n - 1)) + "…" : s);
+function shortAgency(name) {
+  return (name || "").replace(/^U\.S\. /, "").replace("United States ", "").replace("Department of the ", "").replace("Department of ", "");
+}
+const statBoxes = (items) => items.map(([k, v, n]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
+
+// ---------- appropriation-year ("money") keys ----------
+// The seven most recent appropriation years are shown on their own; older ones are grouped.
+let VKEEP = new Set(), VOLDEST = 0;
+function initMoneyKeys() {
+  const dated = VINT.scopes.all.filter((v) => /^\d+$/.test(v.key)).map((v) => +v.key).sort((a, b) => b - a).slice(0, 7);
+  VKEEP = new Set(dated.map(String)); VOLDEST = Math.min(...dated);
+}
+const moneyKey = (k) => (k === "X" ? "X" : VKEEP.has(String(k)) ? String(k) : "old");
+const moneyLabel = (k) => (k === "X" ? "No-year money" : k === "old" ? `FY${VOLDEST - 1} & older money` : `FY${k} money`);
+const moneyOptions = () => [...[...VKEEP].sort((a, b) => b - a), "old", "X"];
+const moneyMatch = (k) => !state.money || moneyKey(k) === state.money;
+const FI = (f) => VINT.fields.indexOf(f);
+const agencyMatch = (name) => !state.agency || groupOf(name).key === state.agency;
+
+// account-balance scopes for the current agency filter (one per managing agency)
+function vintScopes() {
+  if (!state.agency) return [VINT.scopes.all];
+  return Object.entries(VINT.scopes).filter(([n]) => n !== "all" && groupOf(n).key === state.agency).map(([, s]) => s);
+}
+
+// plain-language description of the active filters
+function scopeText() {
+  const ag = state.agency ? (state.agency === OTHER_GROUP.key ? "other agencies'" : state.agency) + " accounts" : "all accounts (151 + ESF)";
+  return state.money ? `${moneyLabel(state.money)} in ${ag}` : ag;
+}
+function setNote(id, html) { const n = $(id); n.innerHTML = html || ""; n.classList.toggle("on", !!html); }
+
+// ---------- filter state, bar and shareable links ----------
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const fy = +p.get("fy");
+  if (DATA.years.some((y) => y.fiscal_year === fy)) state.fy = fy;
+  const ag = p.get("agency"); state.agency = GROUP_KEYS.includes(ag) ? ag : null;
+  const mo = p.get("money"); state.money = moneyOptions().includes(mo) ? mo : null;
+}
+function writeHash() {
+  const p = new URLSearchParams({ fy: state.fy });
+  if (state.agency) p.set("agency", state.agency);
+  if (state.money) p.set("money", state.money);
+  const h = "#" + p.toString();
+  if (location.hash !== h) history.replaceState(null, "", h);
+}
+function setFilter(patch) { Object.assign(state, patch); writeHash(); renderBar(); render(); }
+
+function renderBar() {
+  const ys = DATA.years.map((y) => y.fiscal_year);
+  $("#f-years").innerHTML = ys.map((fy) => `<button type="button" data-fy="${fy}" aria-pressed="${fy === state.fy}">FY${fy}</button>`).join("");
+  const ag = $("#f-agency");
+  ag.innerHTML = `<option value="">All agencies</option>` + GROUP_KEYS.map((k) => `<option value="${esc(k)}"${k === state.agency ? " selected" : ""}>${esc(k)}</option>`).join("");
+  ag.classList.toggle("on", !!state.agency);
+  const mo = $("#f-money");
+  mo.innerHTML = `<option value="">All appropriation years</option>` + moneyOptions().map((k) => `<option value="${k}"${k === state.money ? " selected" : ""}>${esc(moneyLabel(k))}</option>`).join("");
+  mo.classList.toggle("on", !!state.money);
+  $("#f-clear").hidden = !(state.agency || state.money);
+  $("#f-summary").textContent = `FY${state.fy} · ${state.agency || "All agencies"} · ${state.money ? moneyLabel(state.money) : "All appropriation years"}`;
+}
+function wireBar() {
+  $("#f-years").onclick = (e) => { const b = e.target.closest("button"); if (b) setFilter({ fy: +b.dataset.fy }); };
+  $("#f-agency").onchange = (e) => setFilter({ agency: e.target.value || null });
+  $("#f-money").onchange = (e) => setFilter({ money: e.target.value || null });
+  $("#f-clear").onclick = () => setFilter({ agency: null, money: null });
+  $("#f-toggle").onclick = () => { const open = $("#fbar").classList.toggle("open"); $("#f-toggle").setAttribute("aria-expanded", open); };
+  $("#f-copy").onclick = async () => {
+    const b = $("#f-copy");
+    try { await navigator.clipboard.writeText(location.href); b.textContent = "Link copied"; }
+    catch { b.textContent = "Copy the address bar"; }
+    setTimeout(() => (b.textContent = "Copy link"), 1800);
+  };
+}
 
 // ---------- tooltip ----------
 const tip = $("#tip");
@@ -202,22 +332,27 @@ function showTip(html, ev) {
   let x = ev.clientX + 14, y = ev.clientY + 14;
   if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
   if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
-  tip.style.left = x + "px"; tip.style.top = y + "px";
+  tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px";
 }
 const hideTip = () => (tip.style.display = "none");
-const row = (k, v) => `<div class="row"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
+const row = (k, v, cls = "") => `<div class="row ${cls}"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
 
-// ---------- build graph for a year ----------
+// ---------- flow chart (sankey) ----------
+// Amount drawn for an account: net obligations, or only the selected appropriation year's share.
+const amountOf = (a) => state.money
+  ? Object.entries(a.vintage_split || {}).reduce((s, [k, v]) => s + (moneyKey(k) === state.money ? v : 0), 0)
+  : (a.obligated || 0);
+const yearAccounts = (year) => year.accounts.filter((a) => agencyMatch(a.agency));
+
 function buildGraph(year) {
-  const accts = year.accounts;
-  const drawn = accts.filter((a) => (a.obligated || 0) > 0);
-  const negative = accts.filter((a) => (a.obligated || 0) <= 0 && Math.abs(a.obligated || 0) >= 1e5);
+  const accts = yearAccounts(year);
+  const showRec = !state.money; // recipients aren't split by appropriation year
+  const drawn = accts.filter((a) => amountOf(a) > 0);
+  const negative = accts.filter((a) => amountOf(a) <= 0 && Math.abs(amountOf(a)) >= 1e5);
+  const dropBelow = state.agency || state.money ? 5e6 : 25e6;
 
-  // global recipient ranking across drill-down accounts
   const recTotals = new Map();
-  for (const a of drawn) if (a.drill && a.recipients) for (const r of a.recipients) {
-    recTotals.set(r.name, (recTotals.get(r.name) || 0) + r.amount);
-  }
+  if (showRec) for (const a of drawn) if (a.drill && a.recipients) for (const r of a.recipients) recTotals.set(r.name, (recTotals.get(r.name) || 0) + r.amount);
   const keep = new Set([...recTotals.entries()].sort((x, y) => y[1] - x[1]).slice(0, state.topn).map((e) => e[0]));
 
   const nodes = new Map(); const links = [];
@@ -226,106 +361,109 @@ function buildGraph(year) {
 
   const byYear = state.left === "year";
   const fy = year.fiscal_year;
-  // appropriation-year bucket for a vintage key ("X" or first year of availability)
   const vBucket = (k) => {
-    if (k === "X") return ["src:vX", "No-year money", "Available until spent; years mixed"];
+    if (k === "X") return ["src:vX", "No-year money", "Available until spent; years mixed", "X"];
     const v = +k;
-    if (v > fy) return ["src:vF", "Advance money", "Appropriated for a later year"];
-    if (v >= fy - 2) return ["src:v" + v, `FY${v} money`, v === fy ? "Appropriated this year" : "Carried over from FY" + v];
-    return ["src:vOld", `FY${fy - 3} & older money`, "Carried over"];
+    if (v > fy) return ["src:vF", "Advance money", "Appropriated for a later year", null];
+    if (v >= fy - 2) return ["src:v" + v, `FY${v} money`, v === fy ? "Appropriated this year" : "Carried over from FY" + v, moneyKey(k)];
+    return ["src:vOld", `FY${fy - 3} & older money`, "Carried over", null];
   };
   if (!byYear) {
     node("src:151", { col: 0, label: "Subfunction 151", sub: "Development & humanitarian" });
     node("src:esf", { col: 0, label: "ESF (152 exception)", sub: "Economic Support Fund" });
   }
-  // inflows to an account: one per appropriation year (gross, positive parts only) or one net flow
   const inflows = (a, srcId) => {
-    if (!byYear || !a.vintage_split) return [[srcId, a.obligated, null]];
+    if (!byYear || !a.vintage_split) return [[srcId, amountOf(a)]];
     const parts = new Map();
     for (const [k, v] of Object.entries(a.vintage_split)) {
-      if (v <= 0) continue;
-      const [id, label, sub] = vBucket(k);
-      node(id, { col: 0, label, sub, vkey: id });
+      if (v <= 0 || !moneyMatch(k)) continue;
+      const [id, label, sub, mk] = vBucket(k);
+      node(id, { col: 0, label, sub, vkey: id, moneyKey: mk });
       parts.set(id, (parts.get(id) || 0) + v);
     }
-    return [...parts.entries()].map(([id, v]) => [id, v, null]);
+    return [...parts.entries()];
   };
   const addOffset = (acctId, a, gross) => {
-    const off = gross - a.obligated;
+    const off = gross - amountOf(a);
     if (byYear && off > 1) {
       node("rec:__off", { col: 3, label: "Offset by deobligations", kind: "off" });
       link(acctId, "rec:__off", off, { color: groupOf(a.agency).color });
     }
   };
 
-  // fold small accounts per agency
-  const folded = new Map();
   for (const a of drawn) {
     const g = groupOf(a.agency);
     const isOther = g === OTHER_GROUP;
     const agId = isOther ? "ag:__other" : "ag:" + a.agency;
-    const agNode = node(agId, { col: 1, label: isOther ? "Other agencies" : g.key, full: isOther ? null : a.agency, color: g.color, members: isOther ? new Map() : null });
-    if (isOther) agNode.members.set(shortAgency(a.agency), (agNode.members.get(shortAgency(a.agency)) || 0) + a.obligated);
+    const agNode = node(agId, { col: 1, label: isOther ? "Other agencies" : g.key, full: isOther ? null : a.agency, color: g.color, members: isOther ? new Map() : null, agencyKey: g.key });
+    if (isOther) agNode.members.set(shortAgency(a.agency), (agNode.members.get(shortAgency(a.agency)) || 0) + amountOf(a));
     const srcId = a.scope.startsWith("ESF") ? "src:esf" : "src:151";
     const ins = inflows(a, srcId);
     const gross = ins.reduce((s, x) => s + x[1], 0);
     for (const [sid, v] of ins) link(sid, agId, v, { color: g.color });
-    if (a.obligated < DROP_BELOW && a.number !== "072-1037") {
+    if (amountOf(a) < dropBelow && a.number !== "072-1037") {
       const fid = "acct:small:" + a.agency;
-      const f = node(fid, { col: 2, label: "Smaller accounts", color: g.color, folded: [], terminal: true, agency: a.agency });
+      const f = node(fid, { col: 2, label: "Smaller accounts", color: g.color, folded: [], terminal: true, agency: a.agency, dropBelow });
       f.folded.push(a);
       link(agId, fid, gross, { color: g.color });
       addOffset(fid, a, gross);
       continue;
     }
     const id = "acct:" + a.number;
-    node(id, { col: 2, label: a.label, acct: a, color: g.color, terminal: !a.drill });
+    node(id, { col: 2, label: a.label, acct: a, color: g.color, terminal: !a.drill || !showRec, endpoint: !a.drill });
     link(agId, id, gross, { color: g.color });
     addOffset(id, a, gross);
-    if (a.drill && a.recipients_unavailable) {
+    if (!showRec || !a.drill) continue;
+    if (a.recipients_unavailable) {
       node("rec:__ua", { col: 3, label: "Recipients not retrieved (API timeout)", kind: "nl" });
       link(id, "rec:__ua", a.obligated, { color: g.color });
-    } else if (a.drill) {
-      let otherAmt = (a.other_recipients ? a.other_recipients.amount : 0);
-      for (const r of a.recipients || []) {
-        if (keep.has(r.name)) {
-          const rid = "rec:" + r.name;
-          node(rid, { col: 3, label: titleCase(r.name), undisclosed: r.undisclosed, kind: "rec", rid: r.id });
-          link(id, rid, r.amount, { color: g.color });
-        } else otherAmt += r.amount;
-      }
-      if (otherAmt > 0) { node("rec:__other", { col: 3, label: "Other recipients", kind: "other" }); link(id, "rec:__other", otherAmt, { color: g.color }); }
-      const nl = a.not_linked || 0;
-      if (nl > 0) { node("rec:__nl", { col: 3, label: "Not linked to a recipient", kind: "nl" }); link(id, "rec:__nl", nl, { color: g.color }); }
+      continue;
     }
+    let otherAmt = (a.other_recipients ? a.other_recipients.amount : 0);
+    for (const r of a.recipients || []) {
+      if (keep.has(r.name)) {
+        const rid = "rec:" + r.name;
+        node(rid, { col: 3, label: titleCase(r.name), undisclosed: r.undisclosed, kind: "rec", rid: r.id });
+        link(id, rid, r.amount, { color: g.color });
+      } else otherAmt += r.amount;
+    }
+    if (otherAmt > 0) { node("rec:__other", { col: 3, label: "Other recipients", kind: "other" }); link(id, "rec:__other", otherAmt, { color: g.color }); }
+    const nl = a.not_linked || 0;
+    if (nl > 0) { node("rec:__nl", { col: 3, label: "Not linked to a recipient", kind: "nl" }); link(id, "rec:__nl", nl, { color: g.color }); }
   }
   for (const n of nodes.values()) if (n.folded) n.label = `Smaller ${groupOf(n.agency).key === "Other agencies" ? shortAgency(n.agency) : groupOf(n.agency).key} accounts (${n.folded.length})`;
-  return { nodes: [...nodes.values()], links, negative };
-}
-function shortAgency(name) {
-  return (name || "").replace(/^U\.S\. /, "").replace("United States ", "").replace("Department of the ", "").replace("Department of ", "");
+  return { nodes: [...nodes.values()].filter((n) => n.in > 0 || n.out > 0), links, negative };
 }
 
-// ---------- sankey layout + render ----------
 function renderSankey(graph) {
   const svg = $("#sankey"); svg.innerHTML = "";
-  const W = Math.max(980, $("#sankey-wrap").clientWidth), PAD = 6;
-  const colX = [0, 0.17, 0.38, 0.74].map((f) => 8 + f * (W - 270));
-  const NW = 12;
+  const wrap = $("#sankey-wrap");
+  [...wrap.querySelectorAll(".empty")].forEach((e) => e.remove());
+  if (!graph.links.length) {
+    svg.setAttribute("width", 0); svg.setAttribute("height", 0);
+    const p = document.createElement("p"); p.className = "empty";
+    p.textContent = `No positive obligations for ${scopeText()} in FY${state.fy}.`;
+    wrap.appendChild(p); return;
+  }
+  const hasRec = graph.nodes.some((n) => n.col === 3);
+  const W = Math.max(900, wrap.clientWidth), PAD = 6, NW = 12;
+  // narrow right-hand column for the last column's labels; bands get the rest
+  const LBL = hasRec ? 196 : 240;
+  const colX = (hasRec ? [0, 0.2, 0.47, 1] : [0, 0.3, 1, 1]).map((f) => 4 + f * (W - 4 - LBL - NW));
   const cols = [0, 1, 2, 3].map((c) => graph.nodes.filter((n) => n.col === c));
   for (const n of graph.nodes) n.value = Math.max(n.in, n.out);
   const rank = (n) => (n.kind === "other" ? -2 : n.kind === "nl" ? -3 : n.kind === "off" ? -4 : n.folded ? -1 : 0);
   const vord = (n) => n.id === "src:vF" ? 0 : n.id === "src:vX" ? 9999 : n.id === "src:vOld" ? 9000 : 3000 - (+n.id.slice(5) || 0);
   cols.forEach((c, ci) => c.sort((a, b) => ci === 0 && a.vkey && b.vkey ? vord(a) - vord(b) : (rank(b) - rank(a)) || (b.value - a.value)));
-  const H = Math.max(560, Math.max(...cols.map((c) => c.length)) * 15 + 40);
+  const H = Math.max(600, Math.max(...cols.map((c) => c.length)) * 15 + 40);
   const minH = 2;
-  const k = Math.min(...cols.map((c) => (H - 20 - PAD * (c.length - 1) - minH * c.length) / c.reduce((s, n) => s + n.value, 0)));
+  const k = Math.min(...cols.filter((c) => c.length).map((c) => (H - 20 - PAD * (c.length - 1) - minH * c.length) / c.reduce((s, n) => s + n.value, 0)));
+  const lastCol = hasRec ? 3 : 2;
   cols.forEach((c, ci) => {
     let y = 10;
     for (const n of c) {
       n.x = colX[ci]; n.h = Math.max(minH, n.value * k);
-      // recipients always get a label, so give each at least one text line of room
-      const slot = ci === 3 ? Math.max(n.h, 13) : n.h;
+      const slot = ci === lastCol ? Math.max(n.h, 13) : n.h;  // every last-column node gets a label line
       n.y = y + (slot - n.h) / 2; y += slot + PAD; n.sy = n.y; n.ty = n.y;
     }
     c.bottom = y;
@@ -333,7 +471,6 @@ function renderSankey(graph) {
   const HH = Math.max(H, ...cols.map((c) => c.bottom || 0)) + 10;
   svg.setAttribute("viewBox", `0 0 ${W} ${HH}`); svg.setAttribute("width", W); svg.setAttribute("height", HH);
 
-  // hatch pattern for undisclosed recipients
   const defs = el("defs", {}, svg);
   const pat = el("pattern", { id: "hatch", width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
   el("rect", { width: 5, height: 5, fill: css("--surface") }, pat);
@@ -354,32 +491,26 @@ function renderSankey(graph) {
     p.addEventListener("mouseleave", hideTip);
   }
   for (const n of graph.nodes) {
-    const g = el("g", { class: "node" }, gNodes); g.__n = n;
+    const g = el("g", { class: "node" + ((n.agencyKey && n.agencyKey === state.agency) || (n.moneyKey && n.moneyKey === state.money) ? " sel" : "") }, gNodes); g.__n = n;
     const fill = n.kind === "rec" || n.kind === "other" || n.kind === "nl" || n.kind === "off"
       ? (n.undisclosed ? "url(#hatch)" : css(n.kind === "rec" ? "--neutral" : "--neutral-2"))
       : n.col === 0 ? css("--ink-2") : css(n.color || "--neutral");
     el("rect", { x: n.x, y: n.y, width: NW, height: n.h, rx: 2, fill, stroke: n.undisclosed ? css("--neutral") : "none" }, g);
-    // label
-    const right = n.col < 3;
-    const tx = n.col === 3 ? n.x + NW + 6 : n.x + NW + 6;
-    const showLabel = n.h >= 9 || n.col === 0 || n.col === 3;
-    if (showLabel) {
-      const t = el("text", { x: tx, y: n.y + n.h / 2, "dominant-baseline": "middle" }, g);
-      const mark = n.terminal && !n.folded ? "◆ " : "";
-      let label = mark + n.label;
-      const maxChars = n.col === 3 ? 44 : n.col === 2 ? 38 : 22;
-      if (label.length > maxChars) label = label.slice(0, maxChars - 1) + "…";
-      t.textContent = label;
-      const v = el("tspan", { class: "muted", dx: 6 }, t); v.textContent = money(n.value);
-      if (n.col < 3) {
-        // keep labels readable on top of bands: add a surface halo
-        t.setAttribute("paint-order", "stroke"); t.setAttribute("stroke", css("--surface")); t.setAttribute("stroke-width", 3); t.setAttribute("stroke-linejoin", "round");
-      }
+    const isLast = n.col === lastCol;
+    if (n.h >= 9 || n.col === 0 || isLast) {
+      const t = el("text", { x: n.x + NW + 6, y: n.y + n.h / 2, "dominant-baseline": "middle", class: isLast ? "rec-label" : "" }, g);
+      const val = money(n.value);
+      const mark = n.endpoint && !n.folded ? "◆ " : "";
+      // last column lives in a narrow gutter: shorten the name so name + amount fit
+      const maxChars = isLast ? Math.floor((LBL - 8) / 6.1) - val.length - 1 : n.col === 2 ? 40 : 24;
+      t.textContent = clip(mark + n.label, maxChars);
+      const v = el("tspan", { class: "muted", dx: 5 }, t); v.textContent = val;
+      if (!isLast) { t.setAttribute("paint-order", "stroke"); t.setAttribute("stroke", css("--surface")); t.setAttribute("stroke-width", 3); t.setAttribute("stroke-linejoin", "round"); }
     }
     g.addEventListener("mousemove", (ev) => { showTip(nodeTip(n), ev); focus(n, true); });
     g.addEventListener("mouseleave", () => { hideTip(); focus(n, false); });
-    const url = nodeUrl(n);
-    if (url) { g.style.cursor = "pointer"; g.addEventListener("click", () => openExternal(url)); }
+    const action = nodeAction(n);
+    if (action) { g.style.cursor = "pointer"; g.addEventListener("click", () => { hideTip(); action(); }); }
   }
   function focus(n, on) {
     const related = new Set([n.id]);
@@ -391,16 +522,26 @@ function renderSankey(graph) {
     for (const g of gNodes.children) g.classList.toggle("dim", on && !related.has(g.__n.id));
   }
 }
+// what a click on a node does: filter (agency, appropriation year) or open its USAspending page
+function nodeAction(n) {
+  if (n.agencyKey) return () => setFilter({ agency: state.agency === n.agencyKey ? null : n.agencyKey });
+  if (n.moneyKey) return () => setFilter({ money: state.money === n.moneyKey ? null : n.moneyKey });
+  if (n.kind === "rec" && n.rid && !n.undisclosed) return () => openExternal(usaRecipient(n.rid));
+  if (n.acct) return () => openExternal(usaAccount(n.acct.number));
+  return null;
+}
 
 function nodeTip(n) {
   let h = `<b>${esc(n.full || n.label)}</b>`;
   if (n.sub) h += `<div class="note">${esc(n.sub)}</div>`;
-  h += row("Obligations", money(n.value));
+  h += row(state.money ? `Obligations (${moneyLabel(state.money)})` : "Obligations", money(n.value));
   const a = n.acct;
   if (a) {
     h += `<div class="note">${esc(a.number)} · ${esc(a.agency)}${a.scope.startsWith("ESF") ? " · 152 exception" : ""}</div>`;
     const b = a.balances || {};
     if (b.budget_authority != null) {
+      h += `<div class="note">Whole account, all appropriation years:</div>`;
+      h += row("Net obligations", money(a.obligated || 0));
       h += row("Budgetary resources", money(b.budget_authority));
       h += row("  of which new appropriations", money(b.appropriations || 0));
       h += row("  of which carried over", money(b.balance_brought_forward || 0));
@@ -417,17 +558,17 @@ function nodeTip(n) {
     if (a.vintage_split && Object.keys(a.vintage_split).length) {
       h += `<div class="note">Obligations by appropriation year (net):</div>`;
       for (const [k, v] of Object.entries(a.vintage_split).sort((x, y) => (y[0] === "X") - (x[0] === "X") || String(y[0]).localeCompare(String(x[0]))))
-        if (Math.abs(v) >= 5e5) h += row(k === "X" ? "No-year money" : `FY${k} money`, money(v));
+        if (Math.abs(v) >= 5e5) h += row(k === "X" ? "No-year money" : `FY${k} money`, money(v), state.money && moneyKey(k) === state.money ? "hl" : "");
     }
     if (a.drill) {
       h += row("Linked to recipients", money(a.linked_net || 0));
       if ((a.negative_recipient_sum || 0) < 0) h += row("Net deobligations (not drawn)", money(a.negative_recipient_sum));
-      h += `<div class="note">${a.recipient_count} recipients with obligations from this account.</div>`;
+      h += `<div class="note">${a.recipient_count} recipients with obligations from this account${state.money ? " (all appropriation years)" : ""}.</div>`;
     } else h += `<div class="note">Named endpoint: tracked to this account, not to recipients.</div>`;
   }
   if (n.folded) {
-    h += `<div class="note">Accounts under ${money(DROP_BELOW)}:</div>`;
-    for (const f of n.folded.sort((x, y) => y.obligated - x.obligated)) h += row(f.label.slice(0, 40), money(f.obligated));
+    h += `<div class="note">Accounts under ${money(n.dropBelow)}:</div>`;
+    for (const f of n.folded.sort((x, y) => amountOf(y) - amountOf(x))) h += row(f.label.slice(0, 40), money(amountOf(f)));
   }
   if (n.members) {
     h += `<div class="note">Agencies included:</div>`;
@@ -438,47 +579,45 @@ function nodeTip(n) {
     if (info && info.uei) h += row("UEI", info.uei);
     h += `<div class="note">Click to open this recipient's USAspending profile (new tab). To check its SAM.gov registration, search SAM.gov for the UEI.</div>`;
   }
+  if (n.agencyKey) h += `<div class="note">${state.agency === n.agencyKey ? "Click to show all agencies again." : "Click to filter every chart to this agency."}</div>`;
+  if (n.moneyKey) h += `<div class="note">${state.money === n.moneyKey ? "Click to show all appropriation years again." : "Click to filter every chart to this year's money."}</div>`;
   if (n.acct) h += `<div class="note">Click to open this account on USAspending (new tab).</div>`;
   if (n.undisclosed) h += `<div class="note">Aggregated or withheld by USAspending (e.g. for security or privacy).</div>`;
   if (n.kind === "nl") h += `<div class="note">Account obligations not linked to an award: payroll, rent, interagency payments, or awards agencies did not link to an account.</div>`;
-  if (n.kind === "off") h += `<div class="note">New obligations from this year's and earlier money were partly cancelled out by deobligations (cancelled or reduced awards) of older money. This balances gross new obligations to net obligations; it is not money paid to anyone.</div>`;
+  if (n.kind === "off") h += `<div class="note">New obligations were partly cancelled out by deobligations (cancelled or reduced awards) of older money. This balances gross new obligations to net obligations; it is not money paid to anyone.</div>`;
   if (n.vkey) h += `<div class="note">Gross new obligations drawn from this appropriation year, before deobligations.</div>`;
   if (n.kind === "other") h += `<div class="note">All recipients outside the top ${state.topn} shown.</div>`;
   return h;
 }
 
-// ---------- page sections ----------
-function render() {
-  const year = DATA.years.find((y) => y.fiscal_year === state.fy);
+function renderFlow(year) {
   const graph = buildGraph(year);
-  const tot = (f) => year.accounts.reduce((s, a) => s + ((a.balances || {})[f] || 0), 0);
-  const obl = year.accounts.reduce((s, a) => s + (a.obligated || 0), 0);
-  const esf = year.accounts.find((a) => a.number === "072-1037");
-  const linked = year.accounts.filter((a) => a.drill).reduce((s, a) => s + (a.linked_net || 0), 0);
+  const accts = yearAccounts(year);
+  const obl = accts.reduce((s, a) => s + amountOf(a), 0);
+  const esf = accts.find((a) => a.number === "072-1037");
+  const linked = accts.filter((a) => a.drill).reduce((s, a) => s + (a.linked_net || 0), 0);
   const thru = year.data_through ? new Date(year.data_through).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }) : "period 12";
-  $("#flow-sub").textContent = `FY${state.fy} (Oct 1, ${state.fy - 1} – Sep 30, ${state.fy}) · data through ${thru} · ${year.accounts.length} accounts`;
-  $("#flow-stats").innerHTML = [
-    ["Net obligations", money(obl), "151 + ESF"],
-    ["of which ESF", esf ? money(esf.obligated) : "—", "152 exception"],
-    ["Linked to named recipients", money(linked), "from followed accounts"],
-    ["Accounts", String(year.accounts.length), `${year.accounts.filter((a) => a.drill).length} followed to recipients`],
-  ].map(([k, v, n]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
-
-  const groups = [...AGENCY_GROUPS, OTHER_GROUP];
+  $("#flow-sub").textContent = `FY${state.fy} (Oct 1, ${state.fy - 1} – Sep 30, ${state.fy}) · data through ${thru} · ${accts.length} accounts`;
+  setNote("#flow-fnote", (state.agency || state.money ? `Showing <b>${esc(scopeText())}</b>.` : "")
+    + (state.money ? " Recipients aren't split by appropriation year yet, so the chart stops at accounts." : ""));
+  $("#flow-stats").innerHTML = statBoxes([
+    ["Net obligations", money(obl), state.money ? moneyLabel(state.money) : state.agency ? state.agency : "151 + ESF"],
+    ["of which ESF", esf ? money(amountOf(esf)) : "—", "152 exception"],
+    ["Linked to named recipients", state.money ? "—" : money(linked), state.money ? "not split by appropriation year" : "from followed accounts"],
+    ["Accounts", String(accts.length), `${accts.filter((a) => a.drill).length} followed to recipients`],
+  ]);
+  const groups = state.agency ? [groupByKey(state.agency)] : [...AGENCY_GROUPS, OTHER_GROUP];
   $("#legend").innerHTML = groups.map((g) => `<span><i class="sw" style="background:var(${g.color})"></i>${g.key}</span>`).join("")
-    + `<span><i class="sw" style="background:var(--neutral)"></i>Recipient</span><span><i class="sw hatch"></i>Undisclosed / aggregated</span><span><i class="sw" style="background:var(--neutral-2)"></i>Other / not linked</span>`;
-
+    + (state.money ? "" : `<span><i class="sw" style="background:var(--neutral)"></i>Recipient</span><span><i class="sw hatch"></i>Undisclosed / aggregated</span><span><i class="sw" style="background:var(--neutral-2)"></i>Other / not linked</span>`);
   renderSankey(graph);
   $("#neg-list").innerHTML = graph.negative.length
-    ? "<b>Net negative obligations (not drawn):</b> " + graph.negative.sort((a, b) => a.obligated - b.obligated)
-        .map((a) => `${esc(a.label)} (${esc(a.number)}) ${money(a.obligated)}`).join(" · ")
+    ? "<b>Net negative obligations (not drawn):</b> " + graph.negative.sort((a, b) => amountOf(a) - amountOf(b))
+        .map((a) => `${esc(a.label)} (${esc(a.number)}) ${money(amountOf(a))}`).join(" · ")
     : "";
 
-  // flows table
-  const rows = graph.links.map((l) => {
-    const s = graph.nodes.find((n) => n.id === l.s), t = graph.nodes.find((n) => n.id === l.t);
-    return [s.col, s.label, t.label, l.v, t];
-  }).sort((a, b) => a[0] - b[0] || b[3] - a[3]);
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const rows = graph.links.map((l) => { const s = byId.get(l.s), t = byId.get(l.t); return [s.col, s.label, t.label, l.v, t]; })
+    .sort((a, b) => a[0] - b[0] || b[3] - a[3]);
   const ext = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${label}</a>`;
   const links = (t) => {
     if (t.kind === "rec" && t.rid && !t.undisclosed) {
@@ -489,106 +628,129 @@ function render() {
   };
   $("#flow-table").innerHTML = `<table><thead><tr><th>From</th><th>To</th><th class="num">Obligated</th><th>Look up</th></tr></thead><tbody>${
     rows.map((r) => `<tr><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="num">${money(r[3])}</td><td>${links(r[4])}</td></tr>`).join("")}</tbody></table>`;
-
-  renderMovement(year, tot);
-  renderPace();
-  renderRiver();
 }
 
+// ---------- is the money moving? ----------
 let showAllMove = false;
-function renderMovement(year, tot) {
-  const tbr = tot("budget_authority"), ob = tot("obligated"), un = tot("unobligated"), out = tot("outlay"), ap = tot("appropriations"), bf = tot("balance_brought_forward");
-  $("#move-stats").innerHTML = [
-    ["Budgetary resources", money(tbr), `${money(ap)} new appropriations · ${money(bf)} carried over`],
+function moveRows(year) {
+  const accts = yearAccounts(year);
+  if (!state.money) {
+    return accts.filter((a) => (a.balances || {}).budget_authority > 0).map((a) => {
+      const b = a.balances;
+      return { a, tbr: b.budget_authority, ob: b.obligated || 0, un: b.unobligated || 0, out: b.outlay || 0, ap: b.appropriations || 0, bf: b.balance_brought_forward || 0 };
+    });
+  }
+  // selected appropriation year only: year-end balances by Treasury account (File A)
+  const A = (VINT.accounts || {})[String(year.fiscal_year)] || {};
+  const F = VINT.account_fields, iT = F.indexOf("tbr"), iO = F.indexOf("obligated"), iU = F.indexOf("unobligated"), iP = F.indexOf("outlays");
+  return accts.map((a) => {
+    const r = { a, tbr: 0, ob: 0, un: 0, out: 0 };
+    for (const [k, c] of Object.entries(A[a.number] || {})) if (moneyKey(k) === state.money) { r.tbr += c[iT]; r.ob += c[iO]; r.un += c[iU]; r.out += c[iP]; }
+    return r;
+  }).filter((r) => r.tbr > 0);
+}
+function renderMovement(year) {
+  const list = moveRows(year).sort((a, b) => b.tbr - a.tbr);
+  const sum = (f) => list.reduce((s, r) => s + (r[f] || 0), 0);
+  const tbr = sum("tbr"), ob = sum("ob"), un = sum("un"), out = sum("out");
+  setNote("#move-fnote", state.agency || state.money ? `Showing <b>${esc(scopeText())}</b>, FY${state.fy}.${state.money ? " Balances by appropriation year come from Treasury-account reports (File A)." : ""}` : "");
+  $("#move-stats").innerHTML = statBoxes([
+    ["Budgetary resources", money(tbr), state.money ? moneyLabel(state.money) + " only" : `${money(sum("ap"))} new appropriations · ${money(sum("bf"))} carried over`],
     ["Obligated", money(ob), tbr ? pct(ob / tbr) + " of resources" : ""],
     ["Unobligated at year end", money(un), tbr ? pct(un / tbr) + " of resources" : ""],
-    ["Outlays (paid out)", money(out), "includes payments on prior-year obligations"],
-  ].map(([k, v, n]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
-  const list = year.accounts.filter((a) => (a.balances || {}).budget_authority > 0)
-    .sort((a, b) => b.balances.budget_authority - a.balances.budget_authority);
+    ["Outlays (paid out)", money(out), "includes payments on earlier obligations"],
+  ]);
+  if (!list.length) { $("#move-table").innerHTML = `<p class="empty">No budgetary resources for ${esc(scopeText())} in FY${state.fy}.</p>`; return; }
   const shown = showAllMove ? list : list.slice(0, 15);
-  $("#move-table").innerHTML = `<table><thead><tr><th>Account</th><th>Agency</th><th class="num">Resources</th><th class="num">Obligated</th><th class="num">Unobligated</th><th class="num">% obligated</th><th style="width:22%"></th></tr></thead><tbody>${
-    shown.map((a) => {
-      const b = a.balances, f = Math.max(0, Math.min(1, (b.obligated || 0) / b.budget_authority));
-      return `<tr><td>${esc(a.label)}${a.scope.startsWith("ESF") ? " <span class=muted>(ESF exception)</span>" : ""}<div style="color:var(--ink-2);font-size:12px">${esc(a.number)}</div></td><td>${esc(groupOf(a.agency).key === "Other agencies" ? shortAgency(a.agency) : groupOf(a.agency).key)}</td>
-      <td class="num">${money(b.budget_authority)}</td><td class="num">${money(b.obligated || 0)}</td><td class="num">${money(b.unobligated || 0)}</td><td class="num">${pct((b.obligated || 0) / b.budget_authority)}</td>
+  $("#move-table").innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>Account</th><th>Agency</th><th class="num">Resources</th><th class="num">Obligated</th><th class="num">Unobligated</th><th class="num">% obligated</th><th style="width:22%"></th></tr></thead><tbody>${
+    shown.map(({ a, tbr: t, ob: o, un: u }) => {
+      const f = Math.max(0, Math.min(1, o / t));
+      return `<tr><td>${esc(a.label)}${a.scope.startsWith("ESF") ? ` <span style="color:var(--ink-2)">(ESF exception)</span>` : ""}<div style="color:var(--ink-2);font-size:12px">${esc(a.number)}</div></td><td>${esc(groupOf(a.agency).key === "Other agencies" ? shortAgency(a.agency) : groupOf(a.agency).key)}</td>
+      <td class="num">${money(t)}</td><td class="num">${money(o)}</td><td class="num">${money(u)}</td><td class="num">${pct(o / t)}</td>
       <td><div class="bar" title="${pct(f)} obligated"><i style="width:${(f * 100).toFixed(1)}%"></i></div></td></tr>`;
-    }).join("")}</tbody></table>` +
+    }).join("")}</tbody></table></div>` +
     (list.length > 15 ? `<p><button class="link-btn" id="move-more">${showAllMove ? "Show top 15" : `Show all ${list.length} accounts`}</button></p>` : "");
-  const btn = $("#move-more"); if (btn) btn.onclick = () => { showAllMove = !showAllMove; renderMovement(year, tot); };
+  const btn = $("#move-more"); if (btn) btn.onclick = () => { showAllMove = !showAllMove; renderMovement(year); };
 }
 
+// ---------- obligation pace (from account-balance reports) ----------
+function paceSeries() {
+  const scopes = vintScopes(), oi = FI("obligated");
+  return DATA.years.map((y) => y.fiscal_year).map((fy) => ({
+    fy,
+    pts: VINT.points.map((p, i) => [p, i]).filter(([p]) => p.fy === fy).map(([p, i]) => ({
+      period: p.m,
+      obligated: scopes.reduce((s, sc) => s + sc.reduce((s2, v) => s2 + (moneyMatch(v.key) && v.values[i] ? v.values[i][oi] : 0), 0), 0),
+    })),
+  })).filter((s) => s.pts.length);
+}
 function renderPace() {
   const svg = $("#pace"); svg.innerHTML = "";
   const W = Math.max(640, svg.parentElement.clientWidth), H = 300, m = { l: 56, r: 70, t: 10, b: 34 };
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
-  const series = Object.entries(DATA.usaid_pace).map(([fy, pts]) => ({ fy: +fy, pts: pts.filter((p) => p.obligated != null) })).filter((s) => s.pts.length);
-  const ymax = Math.max(...series.flatMap((s) => s.pts.map((p) => p.obligated))) * 1.05;
-  const x = (p) => m.l + ((p - 1) / 11) * (W - m.l - m.r), y = (v) => H - m.b - (v / ymax) * (H - m.t - m.b);
+  $("#pace-sub").textContent = `Cumulative obligations by month of the fiscal year, ${scopeText()}. Compare the selected year with the gray baseline years. October is reported together with November.`;
+  setNote("#pace-fnote", state.agency || state.money ? `Showing <b>${esc(scopeText())}</b>.` : "");
+  const series = paceSeries();
+  const ymax = Math.max(1, ...series.flatMap((s) => s.pts.map((p) => p.obligated))) * 1.05;
+  const ymin = Math.min(0, ...series.flatMap((s) => s.pts.map((p) => p.obligated)));
+  const x = (p) => m.l + ((p - 1) / 11) * (W - m.l - m.r), y = (v) => H - m.b - ((v - ymin) / (ymax - ymin)) * (H - m.t - m.b);
   const months = ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];
   for (let i = 0; i <= 4; i++) {
-    const v = (ymax / 4) * i;
+    const v = ymin + ((ymax - ymin) / 4) * i;
     el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: css(i ? "--grid" : "--axis") }, svg);
     const t = el("text", { x: m.l - 8, y: y(v), "text-anchor": "end", "dominant-baseline": "middle", class: "muted" }, svg); t.textContent = money(v);
   }
   months.forEach((mo, i) => { const t = el("text", { x: x(i + 1), y: H - 12, "text-anchor": "middle", class: "muted" }, svg); t.textContent = mo; });
-  const colorFor = (fy) => fy === state.fy ? "--s1" : "--neutral-2";
-  const order = series.sort((a, b) => (a.fy === state.fy) - (b.fy === state.fy));
+  const order = [...series].sort((a, b) => (a.fy === state.fy) - (b.fy === state.fy));
   for (const s of order) {
+    const sel = s.fy === state.fy;
     const d = s.pts.map((p, i) => `${i ? "L" : "M"}${x(p.period)},${y(p.obligated)}`).join("");
-    el("path", { d, fill: "none", stroke: css(colorFor(s.fy)), "stroke-width": s.fy === state.fy ? 2.5 : 2 }, svg);
+    el("path", { d, fill: "none", stroke: css(sel ? "--s1" : "--neutral-2"), "stroke-width": sel ? 2.5 : 2 }, svg);
     const last = s.pts[s.pts.length - 1];
-    const t = el("text", { x: x(last.period) + 6, y: y(last.obligated), "dominant-baseline": "middle", class: s.fy === state.fy ? "" : "muted" }, svg);
+    const t = el("text", { x: x(last.period) + 6, y: y(last.obligated), "dominant-baseline": "middle", class: sel ? "" : "muted" }, svg);
     t.textContent = "FY" + String(s.fy).slice(2);
-    if (s.fy === state.fy) t.setAttribute("font-weight", "600");
+    if (sel) t.setAttribute("font-weight", "600");
   }
   $("#pace-legend").innerHTML = `<span><i class="sw" style="background:var(--s1)"></i>FY${state.fy} (selected)</span><span><i class="sw" style="background:var(--neutral-2)"></i>Other years</span>`;
-  // crosshair
   const cross = el("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), visibility: "hidden" }, svg);
   const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
   hit.addEventListener("mousemove", (ev) => {
     const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width);
     const p = Math.max(1, Math.min(12, Math.round(1 + ((px - m.l) / (W - m.l - m.r)) * 11)));
     cross.setAttribute("x1", x(p)); cross.setAttribute("x2", x(p)); cross.setAttribute("visibility", "visible");
-    let h = `<b>${months[p - 1]} (period ${p})</b>`;
+    let h = `<b>End of ${months[p - 1]}</b><div class="note">${esc(scopeText())}</div>`;
     for (const s of [...series].sort((a, b) => b.fy - a.fy)) {
       const pt = s.pts.find((q) => q.period === p);
-      h += row("FY" + s.fy, pt ? money(pt.obligated) : "—");
+      h += row("FY" + s.fy, pt ? money(pt.obligated) : p === 1 ? "reported with Nov" : "—", s.fy === state.fy ? "hl" : "");
     }
     showTip(h, ev);
   });
   hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
 }
 
-
 // ---------- river (streamgraph by appropriation year) ----------
-let VINT = null; state.riverScope = "all";
 const MONTHS = ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];
 const ptLabel = (p) => `${MONTHS[p.m - 1]} ${p.m <= 3 ? p.fy - 1 : p.fy} (FY${p.fy}, ${p.m % 3 === 0 && p.fy < 2022 ? "quarter" : "month"} ${p.m % 3 === 0 && p.fy < 2022 ? p.m / 3 : p.m})`;
 function riverGroups() {
-  const vs = VINT.scopes[state.riverScope], n = VINT.points.length;
-  const dated = vs.filter((v) => /^\d+$/.test(v.key)).sort((a, b) => b.key - a.key);
-  const keepKeys = new Set(dated.slice(0, 7).map((v) => v.key));
-  const oldest = Math.min(...dated.slice(0, 7).map((v) => +v.key));
+  const n = VINT.points.length, F = VINT.fields;
   const groups = new Map();
-  for (const v of vs) {
-    const k = v.key === "X" ? "X" : keepKeys.has(v.key) ? v.key : "old";
-    const label = k === "X" ? "No-year money" : k === "old" ? `FY${oldest - 1} & older money` : `FY${k} money`;
-    if (!groups.has(k)) groups.set(k, { key: k, label, vals: Array.from({ length: n }, () => ({ open: 0, expired: 0, tbr: 0, obligated: 0, cancelled: 0, rows: 0 })) });
+  for (const scope of vintScopes()) for (const v of scope) {
+    const k = moneyKey(v.key);
+    if (!groups.has(k)) groups.set(k, { key: k, label: moneyLabel(k), vals: Array.from({ length: n }, () => Object.fromEntries(F.map((f) => [f, 0]))) });
     const g = groups.get(k);
-    v.values.forEach((q, i) => { if (q) for (const f in g.vals[i]) g.vals[i][f] += q[f] || 0; });
+    v.values.forEach((q, i) => { if (q) F.forEach((f, j) => (g.vals[i][f] += q[j] || 0)); });
   }
-  return [...groups.values()].sort((a, b) => (a.key === "X" ? -2 : a.key === "old" ? -1 : +a.key) - (b.key === "X" ? -2 : b.key === "old" ? -1 : +b.key));
+  const ord = (k) => (k === "X" ? -2 : k === "old" ? -1 : +k);
+  return [...groups.values()].sort((a, b) => ord(a.key) - ord(b.key));
 }
-function riverColor(g, order) {
-  if (g.key === "X") return css("--neutral");
-  const dated = order.filter((x) => x.key !== "X");
-  const i = dated.indexOf(g);
-  const ramp = ["#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0", "#2370cd", "#1b64be", "#1757ac"];
-  return ramp[Math.round((i / Math.max(1, dated.length - 1)) * (ramp.length - 1))];
+const RAMP = ["#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0", "#2370cd", "#1b64be", "#1757ac"];
+function riverColor(key) {
+  if (key === "X") return css("--neutral");
+  const all = moneyOptions().filter((k) => k !== "X").reverse(); // oldest → newest, fixed for every filter
+  const i = all.indexOf(key);
+  return RAMP[Math.round((i / Math.max(1, all.length - 1)) * (RAMP.length - 1))];
 }
 function renderRiver() {
-  if (!VINT) return;
   const svg = $("#river"); svg.innerHTML = "";
   const W = Math.max(760, svg.parentElement.clientWidth), H = 380, m = { l: 56, r: 16, t: 14, b: 40 };
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
@@ -598,7 +760,7 @@ function renderRiver() {
   const t0 = years[0] - 1, t1 = years[years.length - 1];
   const x = (tt) => m.l + ((tt - t0) / (t1 - t0)) * (W - m.l - m.r);
   const totals = pts.map((_, i) => order.reduce((s, g) => s + g.vals[i].open + g.vals[i].expired, 0));
-  const ymax = Math.max(...totals) * 1.08;
+  const ymax = Math.max(1, ...totals) * 1.08;
   const y = (v) => H - m.b - (v / ymax) * (H - m.t - m.b);
   const defs = el("defs", {}, svg);
   for (let i = 0; i <= 4; i++) {
@@ -611,90 +773,110 @@ function renderRiver() {
     const xa = x(fy - 1), xb = x(fy);
     if (fy === state.fy) el("rect", { x: xa, y: m.t, width: xb - xa, height: H - m.t - m.b, fill: css("--grid"), opacity: 0.6 }, svg);
     el("line", { x1: xa, x2: xa, y1: m.t, y2: H - m.b, stroke: css("--grid") }, svg);
-    const tx = el("text", { x: (xa + xb) / 2, y: H - m.b + 16, "text-anchor": "middle", class: fy === state.fy ? "" : "muted" }, svg);
-    tx.textContent = "FY" + String(fy).slice(2); if (fy === state.fy) tx.setAttribute("font-weight", "600");
   }
-  // reporting gaps: total account rows dropping sharply versus the previous point
   const rowsAt = pts.map((_, i) => order.reduce((s, g) => s + g.vals[i].rows, 0));
   const gaps = pts.map((p, i) => i > 0 && rowsAt[i] < 0.8 * rowsAt[i - 1]);
-  const base = pts.map(() => 0);
+  // stack the bands; remember each band's segments so the pointer can tell which one it's over
+  const base = pts.map(() => 0), segs = pts.map(() => []);
   order.forEach((g, gi) => {
-    const color = riverColor(g, order), pid = "rh" + gi;
+    const color = riverColor(g.key), pid = "rh" + gi;
+    const faded = state.money && g.key !== state.money;
     const pat = el("pattern", { id: pid, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
     el("rect", { width: 6, height: 6, fill: color, opacity: 0.35 }, pat);
     el("line", { x1: 0, y1: 0, x2: 0, y2: 6, stroke: color, "stroke-width": 2.5 }, pat);
     for (const part of ["open", "expired"]) {
       const lo = base.slice(), hi = pts.map((p, i) => base[i] + g.vals[i][part]);
+      hi.forEach((h, i) => segs[i].push({ g, lo: lo[i], hi: h }));
       if (hi.every((h, i) => h - lo[i] < 1)) continue;
       const top = pts.map((p, i) => `${i ? "L" : "M"}${x(p.t)},${y(hi[i])}`).join("");
       const bot = pts.map((p, i) => `L${x(p.t)},${y(lo[i])}`).reverse().join("");
-      el("path", { d: top + bot + "Z", fill: part === "open" ? color : `url(#${pid})`, stroke: css("--surface"), "stroke-width": 0.6 }, svg);
+      el("path", { d: top + bot + "Z", fill: part === "open" ? color : `url(#${pid})`, stroke: css("--surface"), "stroke-width": 0.6, opacity: faded ? 0.2 : 1 }, svg);
       hi.forEach((h, i) => (base[i] = h));
     }
   });
-  // reporting points as ticks on the baseline; gaps flagged
   pts.forEach((p, i) => {
     el("line", { x1: x(p.t), x2: x(p.t), y1: H - m.b, y2: H - m.b + 4, stroke: css("--axis") }, svg);
     if (gaps[i]) { const w = el("text", { x: x(p.t), y: m.t + 2, "text-anchor": "middle", class: "muted" }, svg); w.textContent = "!"; }
   });
-  $("#river-legend").innerHTML = [...order].reverse().map((g) => `<span><i class="sw" style="background:${riverColor(g, order)}"></i>${esc(g.label)}</span>`).join("")
+  $("#river-legend").innerHTML = [...order].reverse().map((g) => `<button type="button" data-k="${g.key}" aria-pressed="${g.key === state.money}"${state.money && g.key !== state.money ? ' class="faded"' : ""}><i class="sw" style="background:${riverColor(g.key)}"></i>${esc(g.label)}</button>`).join("")
     + `<span><i class="sw hatch"></i>Expired (frozen)</span>`;
+  $("#river-legend").onclick = (e) => { const b = e.target.closest("button"); if (b) setFilter({ money: state.money === b.dataset.k ? null : b.dataset.k }); };
+  setNote("#river-fnote", state.agency || state.money ? `Showing <b>${esc(state.agency ? scopeText().replace(/^.* in /, "") : "all accounts (151 + ESF)")}</b>${state.money ? `; <b>${esc(moneyLabel(state.money))}</b> highlighted` : ""}.` : "");
+
   const cross = el("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), visibility: "hidden" }, svg);
-  const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent", style: "cursor:pointer" }, svg);
-  const nearest = (ev) => {
-    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width);
+  const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+  const locate = (ev) => {
+    const r = svg.getBoundingClientRect(), sx = W / r.width;
+    const px = (ev.clientX - r.left) * sx, py = (ev.clientY - r.top) * sx;
     const tt = t0 + ((px - m.l) / (W - m.l - m.r)) * (t1 - t0);
     let best = 0; pts.forEach((p, i) => { if (Math.abs(p.t - tt) < Math.abs(pts[best].t - tt)) best = i; });
-    return { i: best, fy: Math.min(t1, Math.max(years[0], Math.floor(tt) + 1)) };
+    const val = ((H - m.b - py) / (H - m.t - m.b)) * ymax;
+    const seg = segs[best].find((s) => val >= s.lo && val <= s.hi && s.hi - s.lo > 0);
+    return { i: best, band: seg ? seg.g : null };
   };
   hit.addEventListener("mousemove", (ev) => {
-    const { i } = nearest(ev), p = pts[i];
+    const { i, band } = locate(ev), p = pts[i];
+    hit.style.cursor = band ? "pointer" : "default";
     cross.setAttribute("x1", x(p.t)); cross.setAttribute("x2", x(p.t)); cross.setAttribute("visibility", "visible");
     let h = `<b>End of ${ptLabel(p)}</b><div class="note">Unobligated balance by appropriation year</div>`;
     for (const g of [...order].reverse()) {
       const o = g.vals[i].open, e = g.vals[i].expired; if (o + e < 5e5) continue;
-      h += row(g.label + (e > 5e5 ? ` (${money(e)} expired)` : ""), money(o + e));
+      h += row(g.label + (e > 5e5 ? ` (${money(e)} expired)` : ""), money(o + e), band === g ? "hl" : "");
     }
     h += row("Total unobligated", money(totals[i]));
     const tbr = order.reduce((s, g) => s + g.vals[i].tbr, 0), ob = order.reduce((s, g) => s + g.vals[i].obligated, 0);
     h += `<div class="note">FY${p.fy} so far: ${money(tbr)} in budgetary resources recorded, ${money(ob)} obligated.</div>`;
     if (p.m === 12) { const ca = order.reduce((s, g) => s + g.vals[i].cancelled, 0); if (ca > 5e5) h += `<div class="note">Cancelled at year end (inferred): ${money(ca)}</div>`; }
     if (gaps[i]) h += `<div class="note">⚠ Fewer accounts reported at this date than the one before; the dip may be missing reports, not spending.</div>`;
-    h += `<div class="note">${sankeyYears.has(p.fy) ? "Click to open FY" + p.fy + " in the flow chart." : "Flow chart covers FY2022–FY2026."}</div>`;
+    if (band) h += `<div class="note">${state.money === band.key ? "Click to show all appropriation years again." : `Click to filter every chart to ${esc(band.label)}.`}</div>`;
     showTip(h, ev);
   });
   hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
-  hit.addEventListener("click", (ev) => {
-    const { fy } = nearest(ev);
-    if (!sankeyYears.has(fy)) return;
-    state.fy = fy; controls(); render();
-    document.getElementById("flow-h").scrollIntoView({ behavior: "smooth", block: "start" });
-  });
+  hit.addEventListener("click", (ev) => { const { band } = locate(ev); if (band) { hideTip(); setFilter({ money: state.money === band.key ? null : band.key }); } });
+  // fiscal-year labels on the axis select the fiscal year (drawn last so they sit above the hit area)
+  for (const fy of years) {
+    const xa = x(fy - 1), xb = x(fy), ok = sankeyYears.has(fy);
+    const tx = el("text", { x: (xa + xb) / 2, y: H - m.b + 18, "text-anchor": "middle", class: (fy === state.fy ? "" : "muted") + (ok ? " axis-fy" : "") }, svg);
+    tx.textContent = "FY" + String(fy).slice(2); if (fy === state.fy) tx.setAttribute("font-weight", "600");
+    if (ok) {
+      tx.setAttribute("role", "button"); tx.setAttribute("tabindex", "0"); tx.setAttribute("aria-label", "Select fiscal year " + fy);
+      tx.addEventListener("click", () => setFilter({ fy }));
+      tx.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setFilter({ fy }); } });
+    }
+  }
   const li = pts.length - 1, last = pts[li];
   const endExp = order.reduce((s, g) => s + g.vals[li].expired, 0);
   $("#river-note").innerHTML = `End of ${ptLabel(last)}: <b>${money(totals[li])}</b> unobligated, of which <b>${money(endExp)}</b> in expired accounts. Points are actual reporting dates (ticks on the axis): monthly from FY2022, quarterly before; agencies don't report October separately. Band widths are unobligated balances; money obligated but not yet paid is not included. Cancellations are inferred from accounts reaching the end of their fifth expired year.${gaps.some(Boolean) ? " “!” marks dates where fewer accounts reported than before." : ""}`;
   const ye = pts.map((p, i) => [p, i]).filter(([p]) => p.m === 12);
   $("#river-table").innerHTML = `<table><thead><tr><th>Unobligated at Sep 30</th>${ye.map(([p]) => `<th class="num">FY${String(p.fy).slice(2)}</th>`).join("")}</tr></thead><tbody>${
     [...order].reverse().map((g) => `<tr><td>${esc(g.label)}</td>${ye.map(([, i]) => { const q = g.vals[i]; return `<td class="num">${q.open + q.expired > 0 ? money(q.open + q.expired) : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
-  $("#river-scope").innerHTML = [["all", "151 + ESF"], ["usaid", "USAID accounts only"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === state.riverScope}">${l}</button>`).join("");
-  $("#river-scope").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; state.riverScope = b.dataset.k; renderRiver(); };
-}
-function controls() {
-  const ys = DATA.years.map((y) => y.fiscal_year);
-  $("#years").innerHTML = ys.map((fy) => `<button type="button" data-fy="${fy}" aria-pressed="${fy === state.fy}">FY${fy}</button>`).join("");
-  $("#topn").innerHTML = [10, 20, 40].map((n) => `<button type="button" data-n="${n}" aria-pressed="${n === state.topn}">${n}</button>`).join("");
-  $("#leftmode").innerHTML = [["scope", "Scope"], ["year", "Appropriation year"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === state.left}">${l}</button>`).join("");
-  $("#leftmode").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; state.left = b.dataset.k; controls(); render(); };
-  $("#years").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; state.fy = +b.dataset.fy; controls(); render(); };
-  $("#topn").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; state.topn = +b.dataset.n; controls(); render(); };
 }
 
-Promise.all([fetch("data/flows.json").then((r) => r.json()), fetch("data/vintages.json").then((r) => r.json()).catch(() => null)]).then(([d, v]) => {
+// ---------- chart-specific view settings ----------
+function localControls() {
+  $("#topn").innerHTML = [10, 20, 40].map((n) => `<button type="button" data-n="${n}" aria-pressed="${n === state.topn}">${n}</button>`).join("");
+  $("#leftmode").innerHTML = [["scope", "Scope"], ["year", "Appropriation year"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === state.left}">${l}</button>`).join("");
+  $("#topn").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; state.topn = +b.dataset.n; localControls(); render(); };
+  $("#leftmode").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; state.left = b.dataset.k; localControls(); render(); };
+}
+
+function render() {
+  const year = DATA.years.find((y) => y.fiscal_year === state.fy);
+  renderRiver();
+  renderFlow(year);
+  renderMovement(year);
+  renderPace();
+}
+
+Promise.all([fetch("data/flows.json").then((r) => r.json()), fetch("data/vintages.json").then((r) => r.json())]).then(([d, v]) => {
   DATA = d; VINT = v;
+  initMoneyKeys();
   const complete = d.years.filter((y) => y.accounts.length);
   state.fy = complete[complete.length - 1].fiscal_year;
+  readHash();
   $("#gen").textContent = `Data generated ${d.generated} from ${d.source}. Prototype; figures not yet independently reconciled.`;
-  controls(); render();
+  wireBar(); renderBar(); localControls(); render();
+  addEventListener("hashchange", () => { readHash(); renderBar(); render(); });
   let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(render, 150); });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
 }).catch((e) => { document.querySelector("main").innerHTML = `<p class="err">Could not load data: ${esc(e.message)}</p>`; });
