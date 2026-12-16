@@ -227,6 +227,17 @@ def build_pace(api, log):
     return out
 
 
+
+def cents(x):
+    """Round money to the cent so re-runs with identical data write identical files."""
+    if isinstance(x, float):
+        return round(x, 2)
+    if isinstance(x, dict):
+        return {k: cents(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [cents(v) for v in x]
+    return x
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", required=True)
@@ -251,7 +262,7 @@ def main():
     }
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:
-        json.dump(out, f, separators=(",", ":"))
+        json.dump(cents(out), f, separators=(",", ":"))
     log(f"wrote {args.out}")
 
 

@@ -49,6 +49,17 @@ def period_month(sp):
     return fy, (n if kind == "P" else n * 3)
 
 
+
+def cents(x):
+    """Round money to the cent so re-runs with identical data write identical files."""
+    if isinstance(x, float):
+        return round(x, 2)
+    if isinstance(x, dict):
+        return {k: cents(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [cents(v) for v in x]
+    return x
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv-dir", required=True, action="append")
@@ -110,7 +121,7 @@ def main():
         out["scopes"][scope] = vint
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:
-        json.dump(out, f, separators=(",", ":"))
+        json.dump(cents(out), f, separators=(",", ":"))
     print(f"wrote {args.out}: {len(keys)} reporting points from FY{keys[0][0]} to FY{keys[-1][0]}")
 
 
