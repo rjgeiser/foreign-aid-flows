@@ -8,6 +8,10 @@ For each year, awards-FY.json holds:
   pop         [place-of-performance state, appropriation year key, net obligations]
               (U.S. places only; key "X" = no-year money)
   countries   {"rec"|"pop": [[country, appropriation year key, net obligations]]}
+  by_country  [place-of-performance country, recipient index, appropriation year key, net obligations]
+              for work done outside the U.S. (who received the money spent in each country)
+  country_awards {place-of-performance country: [largest awards there]}, each
+              [award id, description, recipient index, award type, {appropriation year key: amount}, total, url]
   unlinked    {account: obligations an agency reported without linking an award}
   placeholders {name: {"count": awards, "total": dollars, "awards": [largest awards]}}
               for recipients that aren't named in the public data
@@ -34,6 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_data import cents, is_undisclosed  # noqa: E402
 
 TOP_AWARDS = 150  # largest awards kept per placeholder grouping per year
+TOP_COUNTRY_AWARDS = 10  # largest awards kept per place-of-performance country per year
 US = {"USA", "UNITED STATES", "UNITED STATES OF AMERICA"}
 STATE_CODES = dict(zip(
     ["ALABAMA", "ALASKA", "ARIZONA", "ARKANSAS", "CALIFORNIA", "COLORADO", "CONNECTICUT", "DELAWARE",
@@ -95,6 +100,8 @@ def build_year(zip_dir, fy, profiles):
     countries = {"rec": collections.Counter(), "pop": collections.Counter()}
     unlinked = collections.Counter()
     ph_awards = collections.defaultdict(lambda: collections.defaultdict(lambda: {"amount": 0.0}))
+    by_country = collections.Counter()
+    c_awards = collections.defaultdict(lambda: collections.defaultdict(lambda: {"amount": 0.0, "by_v": collections.Counter()}))
     rows = 0
     for fname, fh in csv_members(zip_dir, fy):
         is_unlinked = "_Unlinked_" in fname
@@ -129,8 +136,18 @@ def build_year(zip_dir, fy, profiles):
             countries["pop"][(pc or "UNKNOWN", k)] += amt
             if pc in US and ps:
                 pop[(ps, k)] += amt
+            akey = r.get("award_unique_key") or r.get("award_id_piid") or r.get("award_id_fain") or ""
+            if pc and pc not in US:
+                by_country[(pc, rec["i"], k)] += amt
+                a = c_awards[pc][akey]
+                a["amount"] += amt
+                a["by_v"][k] += amt
+                if "desc" not in a:
+                    a.update(desc=(r.get("prime_award_base_transaction_description") or "")[:120], ri=rec["i"],
+                             type=r.get("award_type") or "",
+                             id=r.get("award_id_piid") or r.get("award_id_fain") or r.get("award_id_uri") or "",
+                             url=award_url(r.get("usaspending_permalink")))
             if placeholder:
-                akey = r.get("award_unique_key") or r.get("award_id_piid") or r.get("award_id_fain") or ""
                 a = ph_awards[name.upper()][akey]
                 a["amount"] += amt
                 if "desc" not in a:
@@ -151,6 +168,12 @@ def build_year(zip_dir, fy, profiles):
             "awards": [[a["id"], a["desc"], a["country"], a["state"], a["type"], a["acct"], a["v"], a["amount"], a["url"]]
                        for a in al[:TOP_AWARDS]],
         }
+    country_awards = {}
+    for c, awards in c_awards.items():
+        al = sorted(awards.values(), key=lambda a: -a["amount"])
+        country_awards[c] = [[a["id"], a["desc"], a["ri"], a["type"],
+                              {k: round(v, 2) for k, v in a["by_v"].items() if abs(v) >= 0.5}, a["amount"], a["url"]]
+                             for a in al[:TOP_COUNTRY_AWARDS] if a["amount"] > 0]
     out = {
         "fiscal_year": fy,
         "source": "USAspending File C (award financial), USAID-reported accounts, periods 1-12",
@@ -159,6 +182,8 @@ def build_year(zip_dir, fy, profiles):
         "flows": [[ri, ai, k, v] for (ri, ai, k), v in flows.items() if abs(v) >= 0.5],
         "pop": [[s, k, v] for (s, k), v in pop.items() if abs(v) >= 0.5],
         "countries": {w: [[c, k, v] for (c, k), v in cnt.items() if abs(v) >= 0.5] for w, cnt in countries.items()},
+        "by_country": [[c, ri, k, v] for (c, ri, k), v in by_country.items() if abs(v) >= 0.5],
+        "country_awards": country_awards,
         "unlinked": dict(unlinked),
         "placeholders": placeholders,
     }

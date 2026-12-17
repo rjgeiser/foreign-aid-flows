@@ -124,6 +124,14 @@ footer li { margin: 3px 0; }
 @media (max-width: 520px) { .two-col { grid-template-columns: 1fr; } }
 svg#usmap, svg#conc-bars, svg#conc-curve, svg#conc-types { max-width: 100%; height: auto; display: block; }
 svg .tile { cursor: pointer; }
+svg .ctry { cursor: pointer; }
+svg .ctry path, svg .ctry circle { stroke: var(--surface); stroke-width: 0.6; }
+svg .ctry:hover path, svg .ctry.sel path, svg .ctry:focus path, svg .ctry:hover circle, svg .ctry.sel circle, svg .ctry:focus circle { stroke: var(--ink); stroke-width: 1.6; }
+svg .ctry:focus { outline: none; }
+.split { display: flex; height: 14px; border-radius: 4px; overflow: hidden; margin: 8px 0 6px; }
+.split i { display: block; height: 100%; border-right: 2px solid var(--surface); }
+.split i:last-child { border-right: 0; }
+.split i.hatch, .sw.hatch2 { background: repeating-linear-gradient(45deg, var(--neutral) 0 2px, transparent 2px 5px); }
 svg .tile:hover rect, svg .tile.sel rect { stroke: var(--ink); stroke-width: 2; }
 svg .rowhit { cursor: pointer; }
 .detail { margin-top: 14px; border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px; }
@@ -199,13 +207,14 @@ svg#river, svg#pace { max-width: 100%; height: auto; display: block; }
     <p class="fnote" id="map-fnote"></p>
     <div class="stats" id="map-stats"></div>
     <div class="controls">
-      <span><span class="ctl-label">Show states by</span><span class="seg" id="map-mode" role="group" aria-label="Show states by"></span></span>
+      <span><span class="ctl-label">Map</span><span class="seg" id="map-scope" role="group" aria-label="Map"></span></span>
+      <span><span class="ctl-label" id="map-mode-label">Show states by</span><span class="seg" id="map-mode" role="group" aria-label="Show places by"></span></span>
     </div>
     <div class="legend" id="map-legend"></div>
     <div style="position:relative"><svg id="usmap" role="img" aria-labelledby="map-h map-sub"></svg></div>
     <p class="note-box" id="map-note"></p>
     <div class="detail" id="map-detail" hidden></div>
-    <details style="margin-top:8px"><summary>Show the states as a table</summary><div id="map-table" class="tbl" style="margin-top:8px"></div></details>
+    <details style="margin-top:8px"><summary id="map-table-sum">Show the states as a table</summary><div id="map-table" class="tbl" style="margin-top:8px"></div></details>
   </section>
 
   <section class="card" aria-labelledby="conc-h" id="conc-card">
@@ -260,7 +269,8 @@ svg#river, svg#pace { max-width: 100%; height: auto; display: block; }
     <li><b>Scope:</b> all federal accounts USAspending classifies in subfunction 151, plus the Economic Support Fund (072-1037), which OMB classifies in 152 (security assistance) but which USAID largely administers.</li>
     <li><b>Agency</b> is the agency that manages the account, in every chart. Where part of an account is spent by another agency (allocation transfer, e.g. State spending part of ESF), the split appears in the account's tooltip in the flow chart.</li>
     <li><b>Filters</b> apply to every chart. The appropriation-year filter uses each Treasury account's first year of availability. With that filter on, recipients come from USAID's award-level reports (File C), so only USAID accounts continue to recipients.</li>
-    <li><b>Award-level views</b> (the U.S. map, recipient concentration, withheld-recipient awards) use USAID's File C reports: every award's obligations by Treasury account, with the recipient's name, address and type and the place of performance. They cover USAID-reported accounts only. Their totals agree with the flow chart's recipient totals within about 1% for FY2022–FY2025 and 5% for FY2026, which is still being corrected.</li>
+    <li><b>Award-level views</b> (the U.S. and world maps, recipient concentration, withheld-recipient awards) use USAID's File C reports: every award's obligations by Treasury account, with the recipient's name, address and type and the place of performance. They cover USAID-reported accounts only. Their totals agree with the flow chart's recipient totals within about 1% for FY2022–FY2025 and 5% for FY2026, which is still being corrected.</li>
+    <li><b>World map.</b> File C records a recipient's country as a code and the place of performance as a country name; the two are matched to Natural Earth's 1:110m country outlines (public domain, Equal Earth projection). Countries too small for those outlines are shown as dots. File C lists the West Bank and the Gaza Strip separately; they share one outline and are shown separately in its tooltip and details. In a country's details, "Who received this money" groups recipients by where they are based; international organizations are grouped as such wherever their office is.</li>
     <li><b>Followed to recipients:</b> USAID accounts, ESF, Food for Peace Title II, Global Health Programs–State, International Organizations and Programs, Migration and Refugee Assistance, the Emergency Refugee and Migration Assistance fund, and International Humanitarian Assistance–State (new in FY2026). Other accounts (DFC, multilateral development bank contributions, INCLE, MCC, Peace Corps and others) are named endpoints.</li>
     <li><b>“Not linked to a recipient”</b> is the account's obligations minus the obligations linked to awards: payroll, rent, interagency payments, and awards that agencies did not link to an account.</li>
     <li><b>Recipients not named</b> (hatched) are placeholder names in the public data, such as “Miscellaneous Foreign Awardees” or “Domestic Awardees (Undisclosed)”, used where a recipient's name is withheld or wasn't reported. Clicking one lists the accounts it comes from, with links to search its awards on USAspending.</li>
@@ -917,7 +927,7 @@ const TILES = { AK: [0, 0], ME: [11, 0], VT: [10, 1], NH: [11, 1], WA: [1, 2], I
 const MAP_RAMP = ["#d3e6fc", "#9cc7f5", "#5ea3ee", "#2f7fd6", "#1a5fb0"];
 const MAP_BINS = [1e6, 1e7, 1e8, 1e9]; // under $1M, $1–10M, $10–100M, $100M–1B, $1B and over
 const mapBin = (v) => (v <= 0 ? -1 : MAP_BINS.filter((t) => v >= t).length);
-let mapMode = "rec", mapSel = null, concExclude = false;
+let mapMode = "rec", mapSel = null, concExclude = false, mapScope = "us";
 
 const awardScopeOK = () => !state.agency || state.agency === "USAID";
 const TOTALS_CACHE = new Map();
@@ -955,9 +965,14 @@ const notReady = (fy) => (AWARD_INDEX[String(fy)] ? "Loading award data…" : `N
 
 function renderMap() {
   const svg = $("#usmap"); svg.innerHTML = "";
+  $("#map-scope").innerHTML = [["us", "United States"], ["world", "World"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === mapScope}">${l}</button>`).join("");
+  $("#map-scope").onclick = (e) => { const b = e.target.closest("button"); if (b && b.dataset.k !== mapScope) { mapScope = b.dataset.k; mapSel = null; hideTip(); renderMap(); } };
+  $("#map-h").textContent = mapScope === "world" ? "USAID award money around the world" : "USAID award money in the United States";
+  $("#map-mode-label").textContent = mapScope === "world" ? "Show countries by" : "Show states by";
+  $("#map-table-sum").textContent = mapScope === "world" ? "Show the countries as a table" : "Show the states as a table";
   $("#map-mode").innerHTML = [["rec", "Where recipients are based"], ["pop", "Where the work is done"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === mapMode}">${l}</button>`).join("");
   $("#map-mode").onclick = (e) => { const b = e.target.closest("button"); if (b) { mapMode = b.dataset.k; mapSel = null; renderMap(); } };
-  $("#map-sub").textContent = mapMode === "rec"
+  if (mapScope !== "world") $("#map-sub").textContent = mapMode === "rec"
     ? `Net obligations on USAID awards in FY${state.fy}, by the state of each recipient's address. Many recipients that work abroad are headquartered in the U.S., so this shows where organizations are based, not where the money is spent.`
     : `Net obligations on USAID awards in FY${state.fy}, by the state where the award's work is done (its primary place of performance).`;
   if (scopeGate("map")) {
@@ -968,6 +983,7 @@ function renderMap() {
   const aw = AWARDS[state.fy];
   setNote("#map-fnote", (state.money ? `Showing <b>${esc(moneyLabel(state.money))}</b> only.` + moneyCheckNote(state.fy) + " " : "") + (aw ? "" : notReady(state.fy)));
   if (!aw) { $("#map-stats").innerHTML = ""; $("#map-table").innerHTML = ""; $("#map-legend").innerHTML = ""; $("#map-note").innerHTML = ""; $("#map-detail").hidden = true; return; }
+  if (mapScope === "world") return renderWorld(svg, aw);
   const tot = recTotalsFor(aw), by = new Map();
   const add = (st, v, ri) => { const e = by.get(st) || { v: 0, recs: [] }; e.v += v; if (ri != null) e.recs.push([ri, v]); by.set(st, e); };
   let stats;
@@ -1042,6 +1058,200 @@ function renderMap() {
     <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Recipient</th><th>Type</th><th class="num">Net obligations</th><th>Look up</th></tr></thead><tbody>${
     recs.map(([ri, v]) => { const r = aw.recipients[ri], info = r[5] && (DATA.recipient_info || {})[r[5]];
       return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td><td class="num">${money(v)}</td><td>${info ? `<a href="${esc(usaRecipient(r[5]))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Profile</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+  $("#map-close").onclick = () => { mapSel = null; renderMap(); };
+}
+
+// ---------- world map: the same two views by country ----------
+let WORLD = null, WORLD_LOAD = null;
+const placeCode = (name) => {
+  if (!WORLD || !name || name === "UNKNOWN") return null;
+  return WORLD.alias[name] || WORLD.name_index[name.toUpperCase().replace(/[^A-Z]/g, "")] || null;
+};
+const recCode = (c) => (!WORLD || !c || c === "UNKNOWN" ? null : WORLD.code_alias[c] || c);
+const countryName = (code, raw) => (code && WORLD.names[code]) || titleCase(raw || code || "Unknown");
+const isUS = (code) => code === "USA";
+const SPLIT = [["here", "Based in this country", "--s1"], ["us", "Based in the U.S.", "--s2"], ["intl", "International organizations", "--s3"],
+  ["else", "Based in another country", "--s4"], ["nn", "Recipient not named", "hatch"]];
+const NOTE_MULTI = "Awards covering several countries are counted in one of them.";
+const NOTE_US_POP = "May include headquarters and program-management work for programs carried out abroad.";
+const NOTE_US_REC = "Many recipients based in the U.S. carry out their work abroad.";
+const NOTE_INTL_REC = "Mostly international organizations based here, whose work takes place in many countries.";
+
+// who received the money spent in one country (place of performance), from by_country
+function countryRecipients(aw, code) {
+  const recs = new Map();
+  for (const [c, ri, k, v] of aw.by_country) if (moneyMatch(k) && placeCode(c) === code) recs.set(ri, (recs.get(ri) || 0) + v);
+  const split = { here: 0, us: 0, intl: 0, else: 0, nn: 0 };
+  for (const [ri, v] of recs) {
+    const r = aw.recipients[ri];
+    const g = r[2] === "not_named" ? "nn" : r[2] === "international" ? "intl" : recCode(r[3]) === code ? "here" : r[3] === "USA" ? "us" : "else";
+    split[g] += v;
+  }
+  return { recs: [...recs].filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]), split };
+}
+function splitBar(split) {
+  const tot = SPLIT.reduce((s, [k]) => s + Math.max(0, split[k]), 0);
+  if (!tot) return "";
+  return `<div class="split" role="img" aria-label="${esc(SPLIT.map(([k, l]) => `${l} ${pct(Math.max(0, split[k]) / tot)}`).join(", "))}">${
+    SPLIT.filter(([k]) => split[k] > 0).map(([k, , c]) => `<i class="${c === "hatch" ? "hatch" : ""}" style="width:${(split[k] / tot * 100).toFixed(2)}%;${c === "hatch" ? "" : `background:var(${c})`}"></i>`).join("")}</div>
+    <div class="legend">${SPLIT.filter(([k]) => split[k] > 0).map(([k, l, c]) => `<span><i class="sw${c === "hatch" ? " hatch2" : ""}" ${c === "hatch" ? "" : `style="background:var(${c})"`}></i>${l} <b>${money(split[k])}</b> <span class="muted">${pct(split[k] / tot)}</span></span>`).join("")}</div>`;
+}
+
+function renderWorld(svg, aw) {
+  if (!WORLD) {
+    $("#map-sub").textContent = "Loading the world map…";
+    if (!WORLD_LOAD) WORLD_LOAD = fetch("data/world.json").then((r) => r.json()).then((d) => { WORLD = d; if (mapScope === "world") renderMap(); })
+      .catch(() => { WORLD_LOAD = null; $("#map-sub").textContent = "Could not load the world map."; });
+    for (const id of ["#map-stats", "#map-legend", "#map-note", "#map-table"]) $(id).innerHTML = "";
+    $("#map-detail").hidden = true; return;
+  }
+  const rec = mapMode === "rec";
+  $("#map-sub").textContent = rec
+    ? `Net obligations on USAID awards in FY${state.fy}, by the country of each recipient's address. Many recipients that work abroad are based in the U.S. or at international organizations' headquarters, so this shows where organizations are based, not where the money is spent.`
+    : `Net obligations on USAID awards in FY${state.fy}, by the country where the award's work is done (its primary place of performance).`;
+  // values by country code; places File C names but the map can't draw are kept by name
+  const by = new Map();
+  const add = (code, raw, v, ri) => {
+    const key = code || "?" + raw;
+    const e = by.get(key) || { code, raw, v: 0, recs: [], parts: new Map(), intl: 0 };
+    e.v += v; if (ri != null) { e.recs.push([ri, v]); if (aw.recipients[ri][2] === "international") e.intl += v; }
+    if (raw) e.parts.set(raw, (e.parts.get(raw) || 0) + v);
+    by.set(key, e);
+  };
+  let stats, unrecorded = 0;
+  if (rec) {
+    const tot = recTotalsFor(aw);
+    let us = 0, abroad = 0, nn = 0;
+    aw.recipients.forEach((r, ri) => {
+      const v = tot[ri]; if (!v) return;
+      if (r[2] === "not_named") { nn += v; return; }
+      const code = recCode(r[3]);
+      if (!code) { unrecorded += v; return; }
+      if (isUS(code)) us += v; else abroad += v;
+      add(code, null, v, ri);
+    });
+    const named = us + abroad, nc = [...by.values()].filter((e) => !isUS(e.code) && e.v > 0).length;
+    stats = [["Recipients based in the U.S.", money(us), named ? pct(us / named) + " of named recipients' award money" : ""],
+      ["Recipients based abroad", money(abroad), named ? pct(abroad / named) : ""],
+      ["Countries with recipients", nc.toLocaleString(), "outside the U.S., with positive net obligations"],
+      ["Recipient not named", money(nn), "not mapped: the public address is a placeholder"]];
+  } else {
+    for (const [c, k, v] of aw.countries.pop) {
+      if (!moneyMatch(k)) continue;
+      if (c === "UNKNOWN") { unrecorded += v; continue; }
+      add(placeCode(c), c, v);
+    }
+    let all = 0, us = 0; for (const e of by.values()) { all += e.v; if (isUS(e.code)) us += e.v; }
+    all += unrecorded;
+    const nc = [...by.values()].filter((e) => !isUS(e.code) && e.v > 0).length;
+    stats = [["Work done abroad", money(all - us - unrecorded), all ? pct((all - us - unrecorded) / all) + " of all USAID award money" : ""],
+      ["Work done in the U.S.", money(us), all ? pct(us / all) : ""],
+      ["Countries where work was done", nc.toLocaleString(), "outside the U.S., with positive net obligations"],
+      ["Place not recorded", money(unrecorded), "not mapped"]];
+  }
+  $("#map-stats").innerHTML = statBoxes(stats);
+
+  // the map
+  const W = WORLD.width, H = WORLD.height;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", Math.min(W, svg.parentElement.clientWidth || W)); svg.removeAttribute("height");
+  const notesFor = (e) => {
+    const n = [];
+    if (rec) { if (isUS(e.code)) n.push(NOTE_US_REC); else if (e.v > 0 && e.intl / e.v >= 0.5) n.push(NOTE_INTL_REC); }
+    else { if (isUS(e.code)) n.push(NOTE_US_POP); else n.push(NOTE_MULTI); }
+    return n;
+  };
+  const tipFor = (code, e) => {
+    let h = `<b>${esc(countryName(code))}</b>`;
+    if (!e || !e.v) return h + `<div class="note">No USAID award money recorded ${rec ? "for recipients based here" : "for work done here"} in FY${state.fy}${state.money ? ", " + esc(moneyLabel(state.money)) : ""}.</div>`;
+    h += row(rec ? "Recipients based here" : "Work done here", money(e.v));
+    if (!rec && e.parts.size > 1) for (const [raw, v] of e.parts) h += row("· " + titleCase(raw), money(v));
+    const recs = rec ? e.recs.filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]) : isUS(code) ? [] : countryRecipients(aw, code).recs;
+    if (recs.length) {
+      h += row("Recipients", String(recs.length));
+      for (const [ri, rv] of recs.slice(0, rec ? 5 : 3)) h += row(clip(titleCase(aw.recipients[ri][0]), 34) + " · " + typeLabel(aw.recipients[ri][2]), money(rv));
+    }
+    for (const n of notesFor(e)) h += `<div class="note">${esc(n)}</div>`;
+    h += `<div class="note">${!rec && isUS(code) ? "Click to see the U.S. by state." : "Click for details."}</div>`;
+    return h;
+  };
+  const pick = (code, e) => {
+    hideTip();
+    if (!e || !e.v) return;
+    if (!rec && isUS(code)) { mapScope = "us"; mapSel = null; renderMap(); return; }
+    mapSel = mapSel === code ? null : code; renderMap();
+    if (mapSel) $("#map-detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+  const draw = (code, shape) => {
+    const e = by.get(code), v = e ? e.v : 0, b = mapBin(v);
+    const g = el("g", { class: "ctry" + (mapSel === code ? " sel" : ""), tabindex: e && e.v ? 0 : -1, role: e && e.v ? "button" : "img", "aria-label": `${countryName(code)}: ${money(v)}` }, svg);
+    const fill = b < 0 ? css("--grid") : MAP_RAMP[b];
+    if (shape.d) el("path", { d: shape.d, fill }, g);
+    else el("circle", { cx: shape.xy[0], cy: shape.xy[1], r: 4, fill: b < 0 ? css("--neutral-2") : fill }, g);
+    g.addEventListener("mouseenter", () => svg.appendChild(g));
+    g.addEventListener("mousemove", (ev) => showTip(tipFor(code, e), ev));
+    g.addEventListener("mouseleave", hideTip);
+    g.addEventListener("click", () => pick(code, e));
+    g.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(code, e); } });
+    g.addEventListener("focus", () => { const r = g.getBoundingClientRect(); showTip(tipFor(code, e), { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); });
+    g.addEventListener("blur", hideTip);
+  };
+  for (const [code, d] of Object.entries(WORLD.shapes)) draw(code, { d });
+  for (const [code, xy] of Object.entries(WORLD.dots)) draw(code, { xy });
+  if (mapSel) { const s = svg.querySelector(".ctry.sel"); if (s) svg.appendChild(s); }
+
+  const labs = ["Under $1M", "$1M–10M", "$10M–100M", "$100M–1B", "$1B or more"];
+  $("#map-legend").innerHTML = labs.map((l, i) => `<span><i class="sw" style="background:${MAP_RAMP[i]}"></i>${l}</span>`).join("")
+    + `<span><i class="sw" style="background:var(--grid)"></i>None or net negative</span><span><i class="sw" style="border-radius:50%;background:${MAP_RAMP[2]}"></i>Small countries shown as dots</span>`;
+  const unmapped = [...by.values()].filter((e) => !e.code && e.v);
+  $("#map-note").innerHTML = (rec
+    ? "Each recipient is placed at its most common address on its awards. International organizations count where their office on the award is: for example, Geneva-based UN agencies and the Red Cross federation count in Switzerland, and the World Bank counts in the U.S. "
+    : "Place of performance is the main place an award's work is carried out, as the agency reported it. An award covering several countries is counted in one of them, and work done in the U.S. may include headquarters work for programs abroad. ")
+    + "Hover a country for its largest recipients; click it for details. Country outlines: Natural Earth."
+    + (Math.abs(unrecorded) >= 5e5 ? ` ${money(unrecorded)} has no ${rec ? "recipient country" : "place"} recorded.` : "")
+    + (unmapped.length ? ` Not drawn on the map: ${unmapped.map((e) => `${esc(titleCase(e.raw))} (${money(e.v)})`).join(", ")}.` : "");
+
+  // table
+  const rowsT = [...by.values()].filter((e) => e.v).sort((x, y) => y.v - x.v);
+  $("#map-table").innerHTML = `<table><thead><tr><th>Country</th><th class="num">${rec ? "Recipients based here" : "Work done here"}</th><th class="num">Recipients</th><th>Largest recipient</th>${rec ? "" : `<th class="num">To recipients based here</th>`}</tr></thead><tbody>${
+    rowsT.map((e) => {
+      let recs = e.recs, here = "";
+      if (!rec) {
+        if (isUS(e.code) || !e.code) recs = [];
+        else { const cr = countryRecipients(aw, e.code); recs = cr.recs; const t = SPLIT.reduce((s, [k]) => s + Math.max(0, cr.split[k]), 0); here = t ? pct(Math.max(0, cr.split.here) / t) : ""; }
+      } else recs = recs.filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]);
+      const top = recs[0];
+      return `<tr><td>${esc(e.code ? countryName(e.code) : titleCase(e.raw))}</td><td class="num">${money(e.v)}</td><td class="num">${recs.length || ""}</td><td>${top ? esc(titleCase(aw.recipients[top[0]][0])) : ""}</td>${rec ? "" : `<td class="num">${here}</td>`}</tr>`;
+    }).join("")}</tbody></table>`;
+
+  // details for a clicked country
+  const det = $("#map-detail"), e = mapSel && by.get(mapSel);
+  if (!e) { det.hidden = true; det.innerHTML = ""; return; }
+  det.hidden = false;
+  const name = countryName(mapSel), sub = `FY${state.fy}${state.money ? " · " + esc(moneyLabel(state.money)) : ""} · ${money(e.v)}`;
+  const notes = notesFor(e).map((n) => `<p class="muted" style="margin:6px 0 0">${esc(n)}</p>`).join("");
+  const recTable = (recs, extra) => `<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Recipient</th><th>Type</th>${extra ? "<th>Based in</th>" : ""}<th class="num">Net obligations</th><th>Look up</th></tr></thead><tbody>${
+    recs.map(([ri, v]) => { const r = aw.recipients[ri], info = r[5] && (DATA.recipient_info || {})[r[5]];
+      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td>${extra ? `<td>${r[2] === "not_named" ? "" : esc(countryName(recCode(r[3]), r[3]))}</td>` : ""}<td class="num">${money(v)}</td><td>${info ? `<a href="${esc(usaRecipient(r[5]))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Profile</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+  if (rec) {
+    const recs = e.recs.filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]);
+    det.innerHTML = `<div class="detail-head"><div><h3>Recipients based in ${esc(name)} <span class="muted">(${recs.length})</span></h3><div class="sub">${sub}</div></div><button type="button" class="btn" id="map-close">Close</button></div>${notes}${recTable(recs, false)}`;
+  } else {
+    const cr = countryRecipients(aw, mapSel);
+    const parts = e.parts.size > 1 ? `<p class="muted" style="margin:6px 0 0">${[...e.parts].map(([raw, v]) => `${esc(titleCase(raw))} ${money(v)}`).join(" · ")}</p>` : "";
+    const awards = [];
+    for (const [c, list] of Object.entries(aw.country_awards || {})) if (placeCode(c) === mapSel) for (const a of list) {
+      const amt = state.money ? Object.entries(a[4]).reduce((t, [k, v]) => t + (moneyMatch(k) ? v : 0), 0) : a[5];
+      if (amt > 0) awards.push([a[0], a[1], a[2], a[3], a[4], amt, a[6]]);
+    }
+    awards.sort((x, y) => y[5] - x[5]);
+    det.innerHTML = `<div class="detail-head"><div><h3>Work done in ${esc(name)}</h3><div class="sub">${sub}</div></div><button type="button" class="btn" id="map-close">Close</button></div>${parts}${notes}
+      <h4 style="margin:14px 0 0;font-size:14px">Who received this money</h4>
+      <p class="muted" style="margin:2px 0 0;font-size:13px">By where each recipient is based. International organizations are counted as such wherever their office is.</p>
+      ${splitBar(cr.split)}
+      ${awards.length ? `<h4 style="margin:14px 0 0;font-size:14px">Largest awards with work done here</h4><div class="tbl" style="margin-top:8px"><table><thead><tr><th>Award</th><th>Description</th><th>Recipient</th><th class="num">Net obligations</th></tr></thead><tbody>${
+        awards.slice(0, 10).map(([id, desc, ri, type, k, amt, url]) => `<tr><td>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(id || "award")}</a>` : esc(id)}</td><td>${esc(desc ? clip(desc.charAt(0) + desc.slice(1).toLowerCase(), 90) : "")}</td><td>${esc(titleCase(aw.recipients[ri][0]))}</td><td class="num">${money(amt)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      <h4 style="margin:14px 0 0;font-size:14px">Recipients <span class="muted">(${cr.recs.length})</span></h4>${recTable(cr.recs, true)}`;
+  }
   $("#map-close").onclick = () => { mapSel = null; renderMap(); };
 }
 
