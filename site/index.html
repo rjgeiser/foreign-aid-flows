@@ -1194,23 +1194,28 @@ function renderWorld(svg, aw) {
     mapSel = mapSel === code ? null : code; renderMap();
     if (mapSel) $("#map-detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
+  const hl = el("g", { "pointer-events": "none", "aria-hidden": "true" });
   const draw = (code, shape) => {
     const e = by.get(code), v = e ? e.v : 0, b = mapBin(v);
     const g = el("g", { class: "ctry" + (mapSel === code ? " sel" : ""), tabindex: e && e.v ? 0 : -1, role: e && e.v ? "button" : "img", "aria-label": `${countryName(code)}: ${money(v)}` }, svg);
     const fill = b < 0 ? css("--grid") : MAP_RAMP[b];
     if (shape.d) el("path", { d: shape.d, fill }, g);
     else el("circle", { cx: shape.xy[0], cy: shape.xy[1], r: 4, fill: b < 0 ? css("--neutral-2") : fill }, g);
-    g.addEventListener("mouseenter", () => svg.appendChild(g));
+    // outline the hovered country on a top layer; moving the country itself under the
+    // pointer would make the browser report a mouseleave and hide the tooltip
+    const outline = () => { hl.innerHTML = ""; const c = g.firstChild.cloneNode(); c.setAttribute("fill", "none"); c.setAttribute("style", `stroke:${css("--ink")};stroke-width:1.6`); hl.appendChild(c); };
+    g.addEventListener("mouseenter", outline);
     g.addEventListener("mousemove", (ev) => showTip(tipFor(code, e), ev));
-    g.addEventListener("mouseleave", hideTip);
+    g.addEventListener("mouseleave", () => { hl.innerHTML = ""; hideTip(); });
     g.addEventListener("click", () => pick(code, e));
     g.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(code, e); } });
-    g.addEventListener("focus", () => { const r = g.getBoundingClientRect(); showTip(tipFor(code, e), { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); });
-    g.addEventListener("blur", hideTip);
+    g.addEventListener("focus", () => { outline(); const r = g.getBoundingClientRect(); showTip(tipFor(code, e), { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); });
+    g.addEventListener("blur", () => { hl.innerHTML = ""; hideTip(); });
   };
   for (const [code, d] of Object.entries(WORLD.shapes)) draw(code, { d });
   for (const [code, xy] of Object.entries(WORLD.dots)) draw(code, { xy });
   if (mapSel) { const s = svg.querySelector(".ctry.sel"); if (s) svg.appendChild(s); }
+  svg.appendChild(hl);
 
   const labs = ["Under $1M", "$1M–10M", "$10M–100M", "$100M–1B", "$1B or more"];
   $("#map-legend").innerHTML = labs.map((l, i) => `<span><i class="sw" style="background:${MAP_RAMP[i]}"></i>${l}</span>`).join("")
