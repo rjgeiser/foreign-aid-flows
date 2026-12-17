@@ -271,7 +271,7 @@ svg#river, svg#pace { max-width: 100%; height: auto; display: block; }
     <li><b>Agency</b> is the agency that manages the account, in every chart. Where part of an account is spent by another agency (allocation transfer, e.g. State spending part of ESF), the split appears in the account's tooltip in the flow chart.</li>
     <li><b>Filters</b> apply to every chart. The appropriation-year filter uses each Treasury account's first year of availability. With that filter on, recipients come from USAID's award-level reports (File C), so only USAID accounts continue to recipients.</li>
     <li><b>Award-level views</b> (the U.S. and world maps, recipient concentration, withheld-recipient awards) use USAID's File C reports: every award's obligations by Treasury account, with the recipient's name, address and type and the place of performance. They cover USAID-reported accounts only. Their totals agree with the flow chart's recipient totals within about 1% for FY2022–FY2025 and 5% for FY2026, which is still being corrected.</li>
-    <li><b>Recipient look-up links.</b> "USAspending profile" opens the recipient's profile where the pipeline has looked it up (every recipient drawn in the flow chart, and others with at least $1M from one account in one year). "Search SAM.gov" searches SAM.gov's public records for the recipient's Unique Entity ID (UEI); those records are mostly contract notices rather than the recipient's own registration, so some recipients, especially grant recipients abroad, return no results. The UEI is printed with each recipient so it can be looked up directly.</li>
+    <li><b>Recipient look-up links.</b> "USAspending profile" opens the recipient's USAspending profile; the pipeline asks USAspending once for each recipient's profile and keeps the answer, and the link is left out where USAspending has no profile for that UEI. "Search SAM.gov" searches SAM.gov's public records for the recipient's Unique Entity ID (UEI); those records are mostly contract notices rather than the recipient's own registration, so some recipients, especially grant recipients abroad, return no results. The UEI is printed with each recipient so it can be looked up directly.</li>
     <li><b>World map.</b> File C records a recipient's country as a code and the place of performance as a country name; the two are matched to Natural Earth's 1:110m country outlines (public domain, Equal Earth projection). Countries too small for those outlines are shown as dots. File C lists the West Bank and the Gaza Strip separately; they share one outline and are shown separately in its tooltip and details. In a country's details, "Who received this money" groups recipients by where they are based; international organizations are grouped as such wherever their office is.</li>
     <li><b>Followed to recipients:</b> USAID accounts, ESF, Food for Peace Title II, Global Health Programs–State, International Organizations and Programs, Migration and Refugee Assistance, the Emergency Refugee and Migration Assistance fund, and International Humanitarian Assistance–State (new in FY2026). Other accounts (DFC, multilateral development bank contributions, INCLE, MCC, Peace Corps and others) are named endpoints.</li>
     <li><b>“Not linked to a recipient”</b> is the account's obligations minus the obligations linked to awards: payroll, rent, interagency payments, and awards that agencies did not link to an account.</li>
@@ -320,21 +320,22 @@ const el = (tag, attrs = {}, parent) => {
   return e;
 };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const usaRecipient = (rid) => {
+const usaRecipient = (rid, level) => {
   const info = (DATA.recipient_info || {})[rid];
-  return `https://www.usaspending.gov/recipient/${encodeURIComponent(rid)}-${(info && info.level) || "R"}/latest`;
+  return `https://www.usaspending.gov/recipient/${encodeURIComponent(rid)}-${(info && info.level) || level || "R"}/latest`;
 };
 // SAM.gov search for a recipient's Unique Entity ID (the same search sam.gov's own keyword box makes)
 const samLink = (uei) => { const u = encodeURIComponent(uei.toLowerCase());
   return `https://sam.gov/search/?page=1&pageSize=25&sort=-modifiedDate&sfm%5BsimpleSearch%5D%5BkeywordRadio%5D=ALL&sfm%5BsimpleSearch%5D%5BkeywordTags%5D%5B0%5D%5Bkey%5D=${u}&sfm%5BsimpleSearch%5D%5BkeywordTags%5D%5B0%5D%5Bvalue%5D=${u}&sfm%5Bstatus%5D%5Bis_active%5D=true&sfm%5Bstatus%5D%5Bis_inactive%5D=true`; };
 const validUEI = (u) => typeof u === "string" && /^[A-Z0-9]{12}$/i.test(u.trim());
-// look-up links for one recipient: its USAspending profile (when looked up), a SAM.gov search and its UEI
-const recipientLinks = (rid, uei) => {
+// look-up links for one recipient: its USAspending profile (when its level is known), a SAM.gov search and its UEI
+const recipientLinks = (rid, uei, level) => {
   const info = rid && (DATA.recipient_info || {})[rid];
+  const lvl = (info && info.level) || (/^[RPC]$/.test(level || "") ? level : "");
   uei = validUEI(uei) ? uei.trim().toUpperCase() : info && validUEI(info.uei) ? info.uei.toUpperCase() : "";
   const a = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${label}</a>`;
   const parts = [];
-  if (info) parts.push(a(usaRecipient(rid), "USAspending profile"));
+  if (rid && lvl) parts.push(a(usaRecipient(rid, lvl), "USAspending profile"));
   if (uei) parts.push(a(samLink(uei), "Search SAM.gov"));
   return parts.join(" · ") + (uei ? `<div class="uei muted">UEI ${esc(uei)}</div>` : "");
 };
@@ -458,7 +459,7 @@ function awardRecipients(aw, number) {
   if (RECROW_CACHE.has(key)) return RECROW_CACHE.get(key);
   const ai = aw.accounts.indexOf(number), sums = new Map();
   if (ai >= 0) for (const [ri, a2, k, v] of aw.flows) if (a2 === ai && moneyKey(k) === state.money) sums.set(ri, (sums.get(ri) || 0) + v);
-  const rows = [...sums.entries()].map(([ri, v]) => { const r = aw.recipients[ri]; return [r[0], v, r[5], r[2] === "not_named"]; })
+  const rows = [...sums.entries()].map(([ri, v]) => { const r = aw.recipients[ri]; return [r[0], v, r[5], r[2] === "not_named", r[6], r[1]]; })
     .sort((x, y) => y[1] - x[1]);
   RECROW_CACHE.set(key, rows);
   return rows;
@@ -827,6 +828,14 @@ function placeholderAwards(name, g) {
     }</tbody></table></div><p class="note-box">Amounts are this account's obligations on each award during FY${state.fy}, from USAID's award-level account reports (File C).</p>`;
 }
 
+// USAspending profile levels for every named recipient (pipeline/profile_levels.py), loaded when a list needs them
+let LEVELS = null, LEVELS_LOAD = null;
+const levelOf = (rid) => (rid && LEVELS && LEVELS[rid]) || null;
+function loadLevels() {
+  if (!LEVELS_LOAD) LEVELS_LOAD = fetch("data/profile-levels.json").then((r) => (r.ok ? r.json() : { levels: {} }))
+    .then((d) => { LEVELS = d.levels || {}; if (DETAIL) renderDetail(false); }).catch(() => { LEVELS = {}; });
+  return LEVELS_LOAD;
+}
 function openDetail(sel) { DETAIL = { ...sel, shown: 60, q: "" }; renderDetail(true); }
 function closeDetail() { DETAIL = null; const p = $("#detail"); p.hidden = true; p.innerHTML = ""; }
 
@@ -853,14 +862,15 @@ async function renderDetail(scroll) {
       // skip exactly the entries drawn as their own box (several entries can share a name)
       const drawn = new Map();
       for (const r of view.top) if (g.keep.has(r.name)) drawn.set(r.name + "|" + r.amount, (drawn.get(r.name + "|" + r.amount) || 0) + 1);
-      for (const [name, amt, rid0, und] of view.all || (d.accounts[a.number] || {}).recipients || []) {
+      for (const [name, amt, rid0, und, lvl0, uei0] of view.all || (d.accounts[a.number] || {}).recipients || []) {
         const rid = und ? null : rid0;
         if (amt <= 0) continue;
         const dk = name + "|" + amt;
         if (drawn.get(dk)) { drawn.set(dk, drawn.get(dk) - 1); continue; }
         const e = byName.get(name) || { name, amt: 0, rid, accts: [] };
         e.amt += amt; e.accts.push([a, amt]);
-        if (rid && !(e.rid && (DATA.recipient_info || {})[e.rid])) e.rid = rid; // prefer an id that has a profile
+        if (!und && uei0 && !e.uei) e.uei = uei0;
+        if (rid && !(e.rid && ((DATA.recipient_info || {})[e.rid] || e.lvl))) { e.rid = rid; e.lvl = und ? null : lvl0; } // prefer an id that has a profile
         byName.set(name, e);
       }
     }
@@ -869,11 +879,12 @@ async function renderDetail(scroll) {
     const q = sel.q.trim().toUpperCase();
     const rows = q ? all.filter((e) => e.name.toUpperCase().includes(q)) : all;
     const show = rows.slice(0, sel.shown);
+    if (!LEVELS) loadLevels();
     const look = (e) => {
       const info = e.rid && (DATA.recipient_info || {})[e.rid];
-      if (info) return recipientLinks(e.rid);
-      if (!e.rid) return e.accts.map(([a]) => searchLink(d, a.number, e.name)).filter(Boolean).slice(0, 1).join("");
-      return "";
+      const lvl = e.lvl || levelOf(e.rid);
+      if (info || (e.rid && lvl)) return recipientLinks(e.rid, e.uei, lvl);
+      return e.accts.map(([a]) => searchLink(d, a.number, e.name)).filter(Boolean).slice(0, 1).join("") || (e.uei ? recipientLinks(null, e.uei) : "");
     };
     html = head(`Other recipients <span class="muted">(${all.length.toLocaleString()})</span>`, scope)
       + `<div class="tools"><input type="search" id="detail-q" placeholder="Search recipient names" value="${esc(sel.q)}" aria-label="Search recipient names"><span class="muted">${rows.length.toLocaleString()} shown of ${all.length.toLocaleString()} · ${money(rows.reduce((s, e) => s + e.amt, 0))}</span></div>`
@@ -1070,7 +1081,7 @@ function renderMap() {
   det.innerHTML = `<div class="detail-head"><div><h3>Recipients based in ${esc(STATE_NAMES[mapSel])} <span class="muted">(${recs.length})</span></h3><div class="sub">FY${state.fy}${state.money ? " · " + esc(moneyLabel(state.money)) : ""} · ${money(e.v)}</div></div><button type="button" class="btn" id="map-close">Close</button></div>
     <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Recipient</th><th>Type</th><th class="num">Net obligations</th><th>Look up</th></tr></thead><tbody>${
     recs.map(([ri, v]) => { const r = aw.recipients[ri], info = r[5] && (DATA.recipient_info || {})[r[5]];
-      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td><td class="num">${money(v)}</td><td>${r[2] === "not_named" ? "" : recipientLinks(info ? r[5] : null, r[1])}</td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td><td class="num">${money(v)}</td><td>${r[2] === "not_named" ? "" : recipientLinks(r[5], r[1], r[6])}</td></tr>`; }).join("")}</tbody></table></div>`;
   $("#map-close").onclick = () => { mapSel = null; renderMap(); };
 }
 
@@ -1249,7 +1260,7 @@ function renderWorld(svg, aw) {
   const notes = notesFor(e).map((n) => `<p class="muted" style="margin:6px 0 0">${esc(n)}</p>`).join("");
   const recTable = (recs, extra) => `<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Recipient</th><th>Type</th>${extra ? "<th>Based in</th>" : ""}<th class="num">Net obligations</th><th>Look up</th></tr></thead><tbody>${
     recs.map(([ri, v]) => { const r = aw.recipients[ri], info = r[5] && (DATA.recipient_info || {})[r[5]];
-      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td>${extra ? `<td>${r[2] === "not_named" ? "" : esc(countryName(recCode(r[3]), r[3]))}</td>` : ""}<td class="num">${money(v)}</td><td>${r[2] === "not_named" ? "" : recipientLinks(info ? r[5] : null, r[1])}</td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td>${extra ? `<td>${r[2] === "not_named" ? "" : esc(countryName(recCode(r[3]), r[3]))}</td>` : ""}<td class="num">${money(v)}</td><td>${r[2] === "not_named" ? "" : recipientLinks(r[5], r[1], r[6])}</td></tr>`; }).join("")}</tbody></table></div>`;
   if (rec) {
     const recs = e.recs.filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]);
     det.innerHTML = `<div class="detail-head"><div><h3>Recipients based in ${esc(name)} <span class="muted">(${recs.length})</span></h3><div class="sub">${sub}</div></div><button type="button" class="btn" id="map-close">Close</button></div>${notes}${recTable(recs, false)}`;

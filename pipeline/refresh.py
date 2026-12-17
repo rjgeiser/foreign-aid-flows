@@ -6,6 +6,8 @@ Steps
   2. fetch_account_balances.py  -> File A CSVs    (USAspending bulk downloads)
   3. build_vintages.py          -> vintages.json
   3b. fetch_award_financial.py + build_award_data.py -> awards-FY.json (USAID File C)
+  3c. profile_levels.py          -> profile links for every named award recipient (saved list
+                                    profile-levels.json, so only new recipients are looked up)
   4. sanity checks (stop without publishing if anything looks wrong)
   5. publish: copy into site/data/, and if PUBLISH_REPO is set, commit the JSON
      files (flows, vintages, and per-year recipient and award files) to that
@@ -137,8 +139,8 @@ def gh(method, url, token, body=None):
         return json.load(r)
 
 
-def fetch_previous(repo, branch, path, token):
-    url = f"https://api.github.com/repos/{repo}/contents/{path}/flows.json?ref={branch}"
+def fetch_previous(repo, branch, path, token, name="flows.json"):
+    url = f"https://api.github.com/repos/{repo}/contents/{path}/{name}?ref={branch}"
     try:
         d = gh("GET", url, token)
     except urllib.error.HTTPError as e:
@@ -198,6 +200,22 @@ def main():
         "--refresh-recent", os.environ.get("REFRESH_RECENT", "2"))
     run("build_award_data.py", "--zips", os.path.join(WORK, "filec-zips"), "--flows", flows_out, "--out-dir", OUT_DIR)
 
+    # USAspending profile levels: start from the published list so only new recipients are looked up
+    repo = os.environ.get("PUBLISH_REPO")
+    branch = os.environ.get("PUBLISH_BRANCH", "main")
+    path = os.environ.get("PUBLISH_PATH", "spending/data").strip("/")
+    token = os.environ.get("GITHUB_TOKEN")
+    levels_out = os.path.join(OUT_DIR, "profile-levels.json")
+    saved = fetch_previous(repo, branch, path, token, "profile-levels.json") if repo and token else None
+    if saved is None and os.path.exists(os.path.join(SITE_DATA, "profile-levels.json")):
+        with open(os.path.join(SITE_DATA, "profile-levels.json")) as f:
+            saved = json.load(f)
+    if saved is not None:
+        with open(levels_out, "w") as f:
+            json.dump(saved, f)
+    run("profile_levels.py", "--awards-dir", OUT_DIR, "--flows", flows_out, "--levels", levels_out,
+        "--cache", os.path.join(WORK, "api-cache"))
+
     with open(flows_out) as f:
         flows = json.load(f)
     with open(vint_out) as f:
@@ -213,12 +231,8 @@ def main():
     for fy, name in award_index.items():
         with open(os.path.join(OUT_DIR, name)) as f:
             awards[fy] = json.load(f)
-    detail_names += sorted(award_index.values()) + ["awards-index.json"]
+    detail_names += sorted(award_index.values()) + ["awards-index.json", "profile-levels.json"]
 
-    repo = os.environ.get("PUBLISH_REPO")
-    branch = os.environ.get("PUBLISH_BRANCH", "main")
-    path = os.environ.get("PUBLISH_PATH", "spending/data").strip("/")
-    token = os.environ.get("GITHUB_TOKEN")
     previous = None
     if repo:
         check(token, "PUBLISH_REPO is set but GITHUB_TOKEN is missing")
