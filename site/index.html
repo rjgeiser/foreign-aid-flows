@@ -103,6 +103,7 @@ svg .axis-fy:hover { text-decoration: underline; }
 #tip .row span:last-child { font-variant-numeric: tabular-nums; }
 #tip .note { color: var(--ink-2); margin-top: 4px; }
 .note-box { color: var(--ink-2); font-size: 13px; margin-top: 8px; }
+.uei { font-size: 12px; margin-top: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .neg-list { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
@@ -321,6 +322,20 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const usaRecipient = (rid) => {
   const info = (DATA.recipient_info || {})[rid];
   return `https://www.usaspending.gov/recipient/${encodeURIComponent(rid)}-${(info && info.level) || "R"}/latest`;
+};
+// SAM.gov search for a recipient's Unique Entity ID (the same search sam.gov's own keyword box makes)
+const samLink = (uei) => { const u = encodeURIComponent(uei.toLowerCase());
+  return `https://sam.gov/search/?page=1&pageSize=25&sort=-modifiedDate&sfm%5BsimpleSearch%5D%5BkeywordRadio%5D=ALL&sfm%5BsimpleSearch%5D%5BkeywordTags%5D%5B0%5D%5Bkey%5D=${u}&sfm%5BsimpleSearch%5D%5BkeywordTags%5D%5B0%5D%5Bvalue%5D=${u}&sfm%5Bstatus%5D%5Bis_active%5D=true&sfm%5Bstatus%5D%5Bis_inactive%5D=true`; };
+const validUEI = (u) => typeof u === "string" && /^[A-Z0-9]{12}$/i.test(u.trim());
+// look-up links for one recipient: its USAspending profile (when looked up), a SAM.gov search and its UEI
+const recipientLinks = (rid, uei) => {
+  const info = rid && (DATA.recipient_info || {})[rid];
+  uei = validUEI(uei) ? uei.trim().toUpperCase() : info && validUEI(info.uei) ? info.uei.toUpperCase() : "";
+  const a = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${label}</a>`;
+  const parts = [];
+  if (info) parts.push(a(usaRecipient(rid), "USAspending profile"));
+  if (uei) parts.push(a(samLink(uei), "SAM.gov"));
+  return parts.join(" · ") + (uei ? `<div class="uei muted">UEI ${esc(uei)}</div>` : "");
 };
 const usaAccount = (num) => `https://www.usaspending.gov/federal_account/${encodeURIComponent(num)}`;
 const openExternal = (url) => { const w = window.open(url, "_blank", "noopener,noreferrer"); if (w) w.opener = null; };
@@ -765,11 +780,8 @@ function renderFlow(year) {
     .sort((a, b) => a[0] - b[0] || b[3] - a[3]);
   const ext = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${label}</a>`;
   const links = (t) => {
-    if (t.kind === "rec" && t.rid && !t.undisclosed) {
-      const info = (DATA.recipient_info || {})[t.rid];
-      return ext(usaRecipient(t.rid), "USAspending") + (info && info.uei ? ` · <span class="uei">UEI ${info.uei}</span>` : "");
-    }
-    return t.acct ? ext(usaAccount(t.acct.number), "USAspending") : "";
+    if (t.kind === "rec" && t.rid && !t.undisclosed) return recipientLinks(t.rid);
+    return t.acct ? ext(usaAccount(t.acct.number), "USAspending account") : "";
   };
   $("#flow-table").innerHTML = `<table><thead><tr><th>From</th><th>To</th><th class="num">Obligated</th><th>Look up</th></tr></thead><tbody>${
     rows.map((r) => `<tr><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="num">${money(r[3])}</td><td>${links(r[4])}</td></tr>`).join("")}</tbody></table>`;
@@ -858,7 +870,7 @@ async function renderDetail(scroll) {
     const show = rows.slice(0, sel.shown);
     const look = (e) => {
       const info = e.rid && (DATA.recipient_info || {})[e.rid];
-      if (info) return `<a href="${esc(usaRecipient(e.rid))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Profile</a>`;
+      if (info) return recipientLinks(e.rid);
       if (!e.rid) return e.accts.map(([a]) => searchLink(d, a.number, e.name)).filter(Boolean).slice(0, 1).join("");
       return "";
     };
@@ -1057,7 +1069,7 @@ function renderMap() {
   det.innerHTML = `<div class="detail-head"><div><h3>Recipients based in ${esc(STATE_NAMES[mapSel])} <span class="muted">(${recs.length})</span></h3><div class="sub">FY${state.fy}${state.money ? " · " + esc(moneyLabel(state.money)) : ""} · ${money(e.v)}</div></div><button type="button" class="btn" id="map-close">Close</button></div>
     <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Recipient</th><th>Type</th><th class="num">Net obligations</th><th>Look up</th></tr></thead><tbody>${
     recs.map(([ri, v]) => { const r = aw.recipients[ri], info = r[5] && (DATA.recipient_info || {})[r[5]];
-      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td><td class="num">${money(v)}</td><td>${info ? `<a href="${esc(usaRecipient(r[5]))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Profile</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td><td class="num">${money(v)}</td><td>${r[2] === "not_named" ? "" : recipientLinks(info ? r[5] : null, r[1])}</td></tr>`; }).join("")}</tbody></table></div>`;
   $("#map-close").onclick = () => { mapSel = null; renderMap(); };
 }
 
@@ -1231,7 +1243,7 @@ function renderWorld(svg, aw) {
   const notes = notesFor(e).map((n) => `<p class="muted" style="margin:6px 0 0">${esc(n)}</p>`).join("");
   const recTable = (recs, extra) => `<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Recipient</th><th>Type</th>${extra ? "<th>Based in</th>" : ""}<th class="num">Net obligations</th><th>Look up</th></tr></thead><tbody>${
     recs.map(([ri, v]) => { const r = aw.recipients[ri], info = r[5] && (DATA.recipient_info || {})[r[5]];
-      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td>${extra ? `<td>${r[2] === "not_named" ? "" : esc(countryName(recCode(r[3]), r[3]))}</td>` : ""}<td class="num">${money(v)}</td><td>${info ? `<a href="${esc(usaRecipient(r[5]))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Profile</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr><td>${esc(titleCase(r[0]))}</td><td>${esc(typeLabel(r[2]))}</td>${extra ? `<td>${r[2] === "not_named" ? "" : esc(countryName(recCode(r[3]), r[3]))}</td>` : ""}<td class="num">${money(v)}</td><td>${r[2] === "not_named" ? "" : recipientLinks(info ? r[5] : null, r[1])}</td></tr>`; }).join("")}</tbody></table></div>`;
   if (rec) {
     const recs = e.recs.filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]);
     det.innerHTML = `<div class="detail-head"><div><h3>Recipients based in ${esc(name)} <span class="muted">(${recs.length})</span></h3><div class="sub">${sub}</div></div><button type="button" class="btn" id="map-close">Close</button></div>${notes}${recTable(recs, false)}`;
